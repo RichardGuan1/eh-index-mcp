@@ -12,7 +12,7 @@
 [![GitHub Release](https://img.shields.io/github/v/release/RichardGuan1/eh-index-mcp)](https://github.com/RichardGuan1/eh-index-mcp/releases)
 [![CI](https://github.com/RichardGuan1/eh-index-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardGuan1/eh-index-mcp/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![License](https://img.shields.io/github/license/RichardGuan1/eh-index-mcp)](LICENSE)
+[![License](https://img.shields.io/github/license/RichardGuan1/eh-index-mcp)](https://github.com/RichardGuan1/eh-index-mcp/blob/main/LICENSE)
 
 [Quick start](#quick-start) · [Clients](#clients) · [Examples](#examples) · [Tool catalog](#tool-catalog) · [FAQ](#faq)
 
@@ -273,7 +273,7 @@ Check that Node.js and `npx` are available in the client's environment and that 
 
 **Why does search fail after a successful connection?**
 
-Pause requests on `RATE_LIMITED`. On `NETWORK_ERROR`, check connectivity from the machine running the server. On `AUTH_REQUIRED`, check whether the operation needs an account. Remove personal data and credentials before sharing any error.
+Pause requests on `RATE_LIMITED`. On `NETWORK_ERROR`, check connectivity from the machine running the server. If you need a proxy, see [proxy settings](#configuration). On `AUTH_REQUIRED`, check whether the operation needs an account. Remove personal data and credentials before sharing any error.
 
 **Where can I report a problem?**
 
@@ -304,6 +304,8 @@ Public E-Hentai searches and metadata lookups work without an account. Favorites
 
 ## Configuration
 
+**Proxy settings** · On Node.js 24 or later, or 22.x starting with 22.21.0, set `NODE_USE_ENV_PROXY=1` in the MCP server environment and set `HTTPS_PROXY` to the proxy URL. Set `HTTP_PROXY` as well if plain HTTP requests should use a proxy. Restart the server after saving.
+
 The defaults are conservative for E-Hentai's shared-IP limits. Increase intervals rather than lowering them when several clients share one exit address.
 
 <details>
@@ -324,16 +326,16 @@ The defaults are conservative for E-Hentai's shared-IP limits. Increase interval
 
 All values must be non-negative integers.
 
-If Node.js 24 or newer reaches E-Hentai through an HTTP proxy, pass `HTTP_PROXY`, `HTTPS_PROXY`, and `NODE_USE_ENV_PROXY=1` to the server process.
-
 </details>
 
 ## Data sources and attribution
 
-- Gallery data comes from E-Hentai and ExHentai pages and APIs.
-- Similar-gallery title extraction is adapted from [EhViewer](https://github.com/EhViewer-NekoInverter/EhViewer) under Apache-2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Thanks to the projects and communities below and to the [Model Context Protocol TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) team for the server framework.
+
+- Gallery data comes from [E-Hentai and ExHentai](https://e-hentai.org/) pages and APIs.
+- Similar-gallery title extraction is adapted from [EhViewer](https://github.com/EhViewer-NekoInverter/EhViewer) under Apache-2.0. See [THIRD_PARTY_NOTICES.md](https://github.com/RichardGuan1/eh-index-mcp/blob/main/THIRD_PARTY_NOTICES.md).
 - Tag translations are fetched at runtime from [EhTagTranslation/Database](https://github.com/EhTagTranslation/Database). The database is not bundled with this package and remains under its own per-file notices and CC BY-NC-SA 3.0 CN license.
-- Tag definitions come from EHWiki and are returned with source URLs as untrusted external content.
+- Tag definitions come from [EHWiki](https://ehwiki.org/) and are returned with source URLs as untrusted external content.
 
 ## Development
 
@@ -368,18 +370,6 @@ npm run smoke:auth
 
 It performs read-only checks and suppresses credentials, gallery identifiers, titles, category names, and notes from its output.
 
-## Acknowledgements
-
-EH Index MCP builds on the work of the following projects and communities:
-
-- [E-Hentai and ExHentai](https://e-hentai.org/) for the gallery platform and public interfaces.
-- [EhViewer-NekoInverter](https://github.com/EhViewer-NekoInverter/EhViewer) for the similar-gallery title extraction strategy.
-- [EhTagTranslation](https://github.com/EhTagTranslation/Database) for the Chinese tag translation database.
-- [EHWiki](https://ehwiki.org/) for structured tag definitions.
-- [Model Context Protocol TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) for the MCP server foundation.
-
-Their respective content, data, and source code remain subject to their own licenses.
-
 ## Project links
 
 [![npm downloads](https://img.shields.io/npm/dm/eh-index-mcp)](https://www.npmjs.com/package/eh-index-mcp) [![Last commit](https://img.shields.io/github/last-commit/RichardGuan1/eh-index-mcp)](https://github.com/RichardGuan1/eh-index-mcp/commits/main/)
@@ -395,4 +385,4 @@ EH Index MCP is an unofficial community project. It is not affiliated with, endo
 
 ## License
 
-The project source code is available under the [MIT License](LICENSE). Third-party data and adapted logic retain their respective licenses as described above and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The project source code is available under the [MIT License](https://github.com/RichardGuan1/eh-index-mcp/blob/main/LICENSE). Third-party data and adapted logic retain their respective licenses as described above and in [THIRD_PARTY_NOTICES.md](https://github.com/RichardGuan1/eh-index-mcp/blob/main/THIRD_PARTY_NOTICES.md).

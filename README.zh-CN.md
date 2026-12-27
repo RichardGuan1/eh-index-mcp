@@ -12,7 +12,7 @@
 [![GitHub Release](https://img.shields.io/github/v/release/RichardGuan1/eh-index-mcp)](https://github.com/RichardGuan1/eh-index-mcp/releases)
 [![CI](https://github.com/RichardGuan1/eh-index-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardGuan1/eh-index-mcp/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![License](https://img.shields.io/github/license/RichardGuan1/eh-index-mcp)](LICENSE)
+[![License](https://img.shields.io/github/license/RichardGuan1/eh-index-mcp)](https://github.com/RichardGuan1/eh-index-mcp/blob/main/LICENSE)
 
 [快速开始](#快速开始) · [客户端配置](#客户端配置) · [使用示例](#使用示例) · [工具目录](#工具目录) · [常见问题](#常见问题)
 
@@ -273,7 +273,7 @@ npm install --global eh-index-mcp
 
 **连接正常，搜索却失败了？**
 
-先看错误码。`RATE_LIMITED` 时暂停请求，`NETWORK_ERROR` 时检查运行服务的设备能否联网。出现 `AUTH_REQUIRED` 时检查是否选了需要账号的功能。反馈问题前请移除个人资料和凭据。
+先看错误码。`RATE_LIMITED` 时暂停请求，`NETWORK_ERROR` 时检查运行服务的设备能否联网。如果需要代理，请查看[代理配置](#配置)。出现 `AUTH_REQUIRED` 时检查是否选了需要账号的功能。反馈问题前请移除个人资料和凭据。
 
 **如何反馈问题？**
 
@@ -304,6 +304,8 @@ npm install --global eh-index-mcp
 
 ## 配置
 
+**代理设置**　使用 Node.js 24 及以上版本或 22.x（从 22.21.0 起）时，在 MCP 客户端为服务进程设置 `NODE_USE_ENV_PROXY=1`，将 `HTTPS_PROXY` 设为代理地址。如果 HTTP 请求也要走代理，再设置 `HTTP_PROXY`。保存后重启服务。
+
 默认配置针对 E-Hentai 的共享出口 IP 限制采取了保守值。多个客户端共用同一出口地址时，应增大请求间隔，不要降低它。
 
 <details>
@@ -324,16 +326,16 @@ npm install --global eh-index-mcp
 
 所有值都必须是非负整数。
 
-Node.js 24 或更高版本通过 HTTP 代理访问 E-Hentai 时，请向服务进程传入 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NODE_USE_ENV_PROXY=1`。
-
 </details>
 
 ## 数据来源与署名
 
-- 画廊数据来自 E-Hentai 和 ExHentai 页面及 API。
-- 相似画廊的标题提取逻辑改编自 [EhViewer](https://github.com/EhViewer-NekoInverter/EhViewer)，对应代码按 Apache-2.0 授权。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+感谢以下项目和社区，以及为本服务提供支持的 [Model Context Protocol TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) 团队。
+
+- 画廊数据来自 [E-Hentai 和 ExHentai](https://e-hentai.org/) 的页面及 API。
+- 相似画廊的标题提取逻辑改编自 [EhViewer](https://github.com/EhViewer-NekoInverter/EhViewer)，对应代码按 Apache-2.0 授权。详见 [THIRD_PARTY_NOTICES.md](https://github.com/RichardGuan1/eh-index-mcp/blob/main/THIRD_PARTY_NOTICES.md)。
 - 标签翻译在运行时从 [EhTagTranslation/Database](https://github.com/EhTagTranslation/Database) 获取。数据库不会随本包分发，其内容适用各文件声明及 CC BY-NC-SA 3.0 CN 许可。
-- 标签定义来自 EHWiki，并以不可信外部内容形式返回，同时保留来源 URL。
+- 标签定义来自 [EHWiki](https://ehwiki.org/)，并以不可信外部内容形式返回，同时保留来源 URL。
 
 ## 参与开发
 
@@ -368,18 +370,6 @@ npm run smoke:auth
 
 该测试只执行读取操作，并会从输出中隐藏凭据、画廊标识符、标题、分类名称和备注。
 
-## 致谢
-
-EH Index MCP 使用了以下项目和社区的工作成果：
-
-- [E-Hentai 和 ExHentai](https://e-hentai.org/) 提供画廊平台及公开接口。
-- [EhViewer-NekoInverter](https://github.com/EhViewer-NekoInverter/EhViewer) 提供相似画廊的标题提取策略。
-- [EhTagTranslation](https://github.com/EhTagTranslation/Database) 提供中文标签翻译数据库。
-- [EHWiki](https://ehwiki.org/) 提供结构化标签定义。
-- [Model Context Protocol TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) 提供 MCP 服务端基础。
-
-相关内容、数据和源代码分别适用各自的许可证。
-
 ## 项目链接
 
 [![npm downloads](https://img.shields.io/npm/dm/eh-index-mcp)](https://www.npmjs.com/package/eh-index-mcp) [![Last commit](https://img.shields.io/github/last-commit/RichardGuan1/eh-index-mcp)](https://github.com/RichardGuan1/eh-index-mcp/commits/main/)
@@ -395,4 +385,4 @@ EH Index MCP 是非官方社区项目，与 E-Hentai、ExHentai 及其运营方�
 
 ## 许可证
 
-项目源代码采用 [MIT License](LICENSE)。第三方数据和改编逻辑继续适用其各自的许可证，详见上文及 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+项目源代码采用 [MIT License](https://github.com/RichardGuan1/eh-index-mcp/blob/main/LICENSE)。第三方数据和改编逻辑继续适用其各自的许可证，详见上文及 [THIRD_PARTY_NOTICES.md](https://github.com/RichardGuan1/eh-index-mcp/blob/main/THIRD_PARTY_NOTICES.md)。
