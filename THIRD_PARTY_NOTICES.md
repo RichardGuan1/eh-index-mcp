@@ -1,5 +1,9 @@
 # Third-Party Notices
 
+## Bundled HTML parser
+
+The npm package includes Cheerio's HTML loader and its supporting libraries in `dist/html.js`. The build collects their license texts in `dist/html-licenses.txt`. The ISC notice for boolbase 1.0.0 comes from the [upstream license](https://github.com/fb55/boolbase/blob/master/LICENSE).
+
 ## EhViewer title extraction
 
 The structural title extraction used for EhViewer-compatible similar-gallery search is adapted from `EhUtils.extractTitle` in [EhViewer-NekoInverter/EhViewer](https://github.com/EhViewer-NekoInverter/EhViewer/blob/master/app/src/main/java/com/hippo/ehviewer/client/EhUtils.kt).

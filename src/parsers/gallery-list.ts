@@ -1,4 +1,4 @@
-import { load, type CheerioAPI } from "cheerio";
+import { load, type CheerioAPI } from "../html.js";
 import type { EhSite, GalleryListResult, GallerySummary } from "../types.js";
 import { parseGalleryUrl } from "../urls.js";
 import { assertNotChallengePage, numberFromText } from "./shared.js";

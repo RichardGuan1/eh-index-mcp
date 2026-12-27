@@ -9,7 +9,7 @@
 [English](README.md) | **简体中文**
 
 [![npm version](https://img.shields.io/npm/v/eh-index-mcp?color=cb3837&logo=npm)](https://www.npmjs.com/package/eh-index-mcp)
-[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.3-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![MCP](https://img.shields.io/badge/Model_Context_Protocol-compatible-5c5c5c)](https://modelcontextprotocol.io/)
 [![license](https://img.shields.io/github/license/RichardGuan1/eh-index-mcp)](LICENSE)
 
@@ -69,7 +69,7 @@ npm install --global eh-index-mcp
 eh-index-mcp
 ```
 
-需要 Node.js 20.3 或更高版本。
+需要 Node.js 20.19.0 或更高版本。
 
 </details>
 
@@ -81,7 +81,7 @@ eh-index-mcp
 
 1. 从活动、社团、语言和版本等结构化包装中提取稳定标题。
 2. 将提取出的标题作为精确短语搜索。
-3. 标题不可用时，依次回退到第一个作者标签和上传者。
+3. 主标题不可用时先尝试日文标题。两者都无法提取时，依次尝试第一个作者标签和上传者。
 
 响应会同时返回实际采用的策略、原生查询语句和画廊结果。
 
@@ -95,11 +95,13 @@ eh-index-mcp
 - 官方父版本和新版本关系；
 - 置信度与完整的来源画廊引用。
 
-归组结果会明确说明依据是官方版本链、规范化标题与创作者的启发式匹配，还是独立保留。低置信度项目会保持分离。
+通过 `groupingBasis` 查看归组依据。官方版本链接的置信度为高，规范化标题和共同创作者匹配的置信度为中，独立保留的投稿为低。仅凭标题和作者相同无法合并两条不同的官方版本链。
+
+对于 `Star Map ~Chapter 2~ | 星图` 这样的双语标题，工具从原题提取章节编号。主标题为空时使用日文标题，两者都为空时跳过该条记录。
 
 ### 在受控页数内跨页搜索
 
-`eh_search_galleries_batch` 最多扫描十页普通搜索结果，不抓取画廊元数据。它会去重画廊引用，返回已扫描页数，并在达到页数上限时提供可继续使用的游标。
+`eh_search_galleries_batch` 最多扫描十页普通搜索结果，不抓取画廊元数据。它会去重画廊引用，返回已扫描页数，并在达到页数上限时提供可继续使用的游标。若一次扫描中出现重复游标，工具会在 `search-pagination` 阶段返回 `PARSE_ERROR`。重新搜索时请去掉 `next`。
 
 ### 读取 Watched Tags，不修改账号状态
 
@@ -273,13 +275,15 @@ Node.js 24 或更高版本通过 HTTP 代理访问 E-Hentai 时，请向服务�
 ## 参与开发
 
 ```bash
-npm install
+npm ci
 npm run check
 npm run pack:smoke
 npm run smoke
 ```
 
-`npm run check` 会构建项目并运行自动化测试。`npm run pack:smoke` 会在临时目录安装本地 tarball，并验证 stdio 初始化、工具列表、输出 schema 和只读 annotation。`npm run smoke` 会使用少量公开实时数据测试已构建的 stdio 服务，不下载画廊图片或种子文件。
+`npm run check` 会构建项目并运行自动化测试。`npm run pack:smoke` 会在临时目录安装本地 tarball，并验证服务版本、30 个只读工具、输出结构、4 个提示词和离线 HTML 解析。`npm run smoke` 会使用少量公开实时数据测试已构建的 stdio 服务，不下载画廊图片或种子文件。
+
+构建时会打包 HTML 解析器，确保 npm 用户安装的是经过测试的解析代码。`compat/` 中的私有工作区让解析依赖继续参与生产依赖审计，并为选择器恢复所需的 `isTag` 导出。随包分发的许可证见 `dist/html-licenses.txt`。
 
 仓库还提供用于生产 Node.js 镜像的多阶段 `Dockerfile`。构建并启动容器：
 

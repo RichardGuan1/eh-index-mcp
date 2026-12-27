@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS build
 
 WORKDIR /app
-
+COPY compat ./compat
 COPY package.json package-lock.json ./
 RUN npm ci
 
@@ -14,9 +14,9 @@ FROM node:24-bookworm-slim
 
 WORKDIR /app
 ENV NODE_ENV=production
-
+COPY compat ./compat
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev --workspaces=false && npm cache clean --force
 
 COPY --from=build /app/dist ./dist
 

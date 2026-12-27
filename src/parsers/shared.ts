@@ -1,4 +1,4 @@
-import { load, type CheerioAPI } from "cheerio";
+import { load, type CheerioAPI } from "../html.js";
 import type { EhSite, GalleryDetailResult } from "../types.js";
 import { EhError } from "../errors.js";
 

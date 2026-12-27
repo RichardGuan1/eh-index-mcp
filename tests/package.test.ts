@@ -7,15 +7,17 @@ import { VERSION } from "../src/version.js";
 describe("package layout", () => {
   it("builds the executable at the path declared by package.json", () => {
     const root = fileURLToPath(new URL("..", import.meta.url));
-    execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.json"], {
+    // Run the full build so this test cannot overwrite the bundled parser with tsc output.
+    execFileSync(process.execPath, [process.env.npm_execpath!, "run", "build"], {
       cwd: root,
       stdio: "pipe",
     });
     expect(existsSync(new URL("../dist/index.js", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../dist/html-licenses.txt", import.meta.url))).toBe(true);
     const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     expect(packageJson.name).toBe("eh-index-mcp");
     expect(packageJson.bin).toEqual({ "eh-index-mcp": "dist/index.js" });
-    expect(packageJson.engines.node).toBe(">=20.3");
+    expect(packageJson.engines.node).toBe(">=20.19.0");
     expect(packageJson.author).toBe("Richard Guan");
     expect(packageJson.repository).toEqual({
       type: "git",
@@ -53,7 +55,10 @@ describe("package layout", () => {
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
     const readmeZh = readFileSync(new URL("../README.zh-CN.md", import.meta.url), "utf8");
 
-    expect(VERSION).toBe("0.3.0");
+    const glama = JSON.parse(readFileSync(new URL("../glama.json", import.meta.url), "utf8"));
+    expect(VERSION).toBe("0.3.1");
+    expect(glama.version).toBe(VERSION);
+    expect(lockfile.packages[""].engines).toEqual(packageJson.engines);
     expect(packageJson.version).toBe(VERSION);
     expect(packageJson.mcpName).toBe("io.github.RichardGuan1/eh-index-mcp");
     expect(lockfile.version).toBe(VERSION);

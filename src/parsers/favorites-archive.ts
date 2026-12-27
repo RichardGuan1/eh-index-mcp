@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { load } from "../html.js";
 import type { ArchiveOptionsResult, EhSite, FavoriteDetailResult, FavoriteCategoriesResult, GalleryRef, TagDefinitionResult } from "../types.js";
 import { parseGalleryUrl } from "../urls.js";
 import { assertNotChallengePage, isNotNull, numberFromText } from "./shared.js";

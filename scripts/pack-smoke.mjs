@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/client/stdio";
 
@@ -34,6 +35,25 @@ try {
     throw new Error(`Packed package version was ${packageJson.version}; expected ${expectedVersion}`);
   }
 
+  // Consumer installs ignore root overrides. The parser must be self-contained.
+  const installed = JSON.parse(runNpm(["query", "*"], { cwd: work, encoding: "utf8" }));
+  const dist = join(work, "node_modules", "eh-index-mcp", "dist");
+  const notices = await readFile(join(dist, "html-licenses.txt"), "utf8");
+  const lock = JSON.parse(await readFile(join(root, "package-lock.json"), "utf8"));
+  for (const name of ["cheerio", "css-what", "domutils-v4", "parse5"]) {
+    const expected = lock.packages[`node_modules/${name}`];
+    const id = expected.name ?? name;
+    if (installed.some((pkg) => pkg.name === id) || !notices.includes(`${id}@${expected.version}\n`)) {
+      throw new Error(`Expected bundled ${id}@${expected.version} without a second runtime copy`);
+    }
+  }
+  if (installed.some((pkg) => pkg.name === "undici")) throw new Error("Unexpected HTTP dependency in parser");
+  const { parseGalleryList } = await import(pathToFileURL(join(dist, "parsers.js")).href);
+  const sample = parseGalleryList(await readFile(join(root, "tests", "fixtures", "search.html"), "utf8"));
+  if (sample.galleries[0]?.title !== "Sample & Title" || sample.next !== "4121000") {
+    throw new Error("Installed gallery parser failed the offline search fixture");
+  }
+
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [join(work, "node_modules", "eh-index-mcp", packageJson.bin["eh-index-mcp"])],
@@ -43,6 +63,7 @@ try {
   });
   client = new Client({ name: "eh-index-mcp-pack-smoke", version: "1.0.0" });
   await client.connect(transport);
+  if (client.getServerVersion()?.version !== expectedVersion) throw new Error("Unexpected stdio server version");
   const tools = await client.listTools();
   if (tools.tools.length !== 30) throw new Error(`Packed server exposed ${tools.tools.length} tools`);
   if (!tools.tools.every((tool) => tool.annotations?.readOnlyHint === true
@@ -52,6 +73,7 @@ try {
     throw new Error("Packed server exposed an invalid read-only tool contract");
   }
   const prompts = await client.listPrompts();
+  if (prompts.prompts.length !== 4) throw new Error("Expected four read-only prompts");
   if (!prompts.prompts.some((prompt) => prompt.name === "eh_gallery_research")) {
     throw new Error("Packed server did not advertise the gallery research prompt");
   }

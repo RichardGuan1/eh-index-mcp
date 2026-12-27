@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { load } from "../html.js";
 import type { EhSite, GalleryComment, GalleryPagesResult, GalleryTorrent, ImagePageResult } from "../types.js";
 import { parsePageUrl } from "../urls.js";
 import { EhError } from "../errors.js";

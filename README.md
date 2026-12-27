@@ -9,7 +9,7 @@
 **English** | [简体中文](README.zh-CN.md)
 
 [![npm version](https://img.shields.io/npm/v/eh-index-mcp?color=cb3837&logo=npm)](https://www.npmjs.com/package/eh-index-mcp)
-[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.3-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![MCP](https://img.shields.io/badge/Model_Context_Protocol-compatible-5c5c5c)](https://modelcontextprotocol.io/)
 [![license](https://img.shields.io/github/license/RichardGuan1/eh-index-mcp)](LICENSE)
 
@@ -69,7 +69,7 @@ npm install --global eh-index-mcp
 eh-index-mcp
 ```
 
-Requires Node.js 20.3 or newer.
+Requires Node.js 20.19.0 or newer.
 
 </details>
 
@@ -81,7 +81,7 @@ Use `eh_find_similar_galleries` with a gallery URL or `gid` and token. The tool 
 
 1. Extract a stable title from structural wrappers such as event, group, language, and edition markers.
 2. Search the extracted title as an exact phrase.
-3. Fall back to the first artist tag, then the uploader, when no usable title remains.
+3. Try the Japanese title if the main title is unusable. If neither yields a title, try the first artist tag and then the uploader.
 
 The response reports the selected strategy and native query alongside the gallery results.
 
@@ -95,11 +95,13 @@ The response reports the selected strategy and native query alongside the galler
 - official parent/newer-version relationships;
 - confidence levels and complete source-gallery references.
 
-The grouping logic reports whether each work came from an official version chain, a heuristic normalized-title-and-creator match, or a standalone fallback. Low-confidence items remain separate.
+Check `groupingBasis` before treating uploads as versions of the same work. Official version links have high confidence. A normalized title and a shared creator give a medium-confidence match. Standalone uploads have low confidence. A title match cannot join separate official chains.
+
+For bilingual titles such as `Star Map ~Chapter 2~ | Atlas`, the chapter number comes from the original title. If the main title is blank, the tool uses the Japanese title. Rows without a usable title are skipped.
 
 ### Search across a controlled page budget
 
-`eh_search_galleries_batch` scans up to ten ordinary search pages without fetching gallery metadata. It deduplicates gallery references, reports the pages scanned, and returns a resume cursor when the requested page budget truncates the scan.
+`eh_search_galleries_batch` scans up to ten ordinary search pages without fetching gallery metadata. It deduplicates gallery references, reports the pages scanned, and returns a resume cursor when the requested page budget truncates the scan. If the site repeats a cursor within a scan, the tool reports `PARSE_ERROR` at `search-pagination`. Restart without `next`.
 
 ### Read Watched Tags without changing account state
 
@@ -273,13 +275,15 @@ If Node.js 24 or newer reaches E-Hentai through an HTTP proxy, pass `HTTP_PROXY`
 ## Development
 
 ```bash
-npm install
+npm ci
 npm run check
 npm run pack:smoke
 npm run smoke
 ```
 
-`npm run check` builds the project and runs the automated test suite. `npm run pack:smoke` installs a local tarball in a temporary directory and verifies stdio initialization, the tool list, output schemas, and read-only annotations. `npm run smoke` exercises the built stdio server against a small public live-data workflow without downloading gallery images or torrent files.
+`npm run check` builds the project and runs the automated test suite. `npm run pack:smoke` installs a local tarball in a temporary directory and checks the server version, 30 read-only tools, output schemas, four prompts, and offline HTML parsing. `npm run smoke` exercises the built stdio server against a small public live-data workflow without downloading gallery images or torrent files.
+
+The build bundles the HTML parser so npm clients get the tested parser versions. The private workspaces under `compat/` keep these dependencies in the production audit and restore the `isTag` export required by the selector library. Bundled licenses are in `dist/html-licenses.txt`.
 
 The repository also includes a multi-stage `Dockerfile` for a production Node.js image. Build and start it with:
 

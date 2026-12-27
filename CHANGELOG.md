@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.1] - Unreleased
+
+### Fixed
+
+- Keep separate official version chains intact and join related series when a later installment credits both creators.
+- Use the Japanese title when the main title is blank and read chapter numbers from the original side of bilingual titles.
+- Base grouping confidence on version links, creator-backed title matches, or standalone status.
+- Share equivalent search requests and report repeated pagination cursors even on the final requested page.
+
+### Compatibility
+
+- Requires Node.js 20.19.0 or later. The 30 read-only tools, four prompts, and configuration options are unchanged.
+- Updated MCP and parser dependencies. The npm package includes the tested HTML parser and its licenses.
+- For npm users upgrading from 0.2.0, this release also includes the internal refactoring described in 0.3.0.
+
 ## [0.3.0] - 2026-10-01
 
 ### Changed

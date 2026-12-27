@@ -1,6 +1,6 @@
 {
   "name": "eh-index-mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "mcpName": "io.github.RichardGuan1/eh-index-mcp",
   "description": "Read-only MCP server for E-Hentai and ExHentai",
   "keywords": [
@@ -38,7 +38,7 @@
   ],
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-    "build": "npm run clean && tsc -p tsconfig.json",
+    "build": "npm run clean && tsc -p tsconfig.json && node compat/html/build.mjs",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "test": "vitest run",
@@ -50,18 +50,22 @@
     "prepack": "npm run build"
   },
   "engines": {
-    "node": ">=20.3"
+    "node": ">=20.19.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.0.0",
-    "cheerio": "^1.2.0",
-    "zod": "^4.4.3"
+    "@modelcontextprotocol/server": "^2.3.1",
+    "zod": "^4.6.7"
   },
+  "workspaces": ["compat/domutils", "compat/html"],
   "overrides": {
-    "undici": "7.30.0"
+    "css-what": "8.1.0",
+    "cheerio": { "domutils": "4.1.2-compat.0" },
+    "parse5": "8.1.1",
+    "undici": "7.30.5"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.0.0",
+    "esbuild": "0.28.2",
+    "@modelcontextprotocol/client": "^2.3.1",
     "@types/node": "^24.10.0",
     "tsx": "^4.23.12",
     "typescript": "^7.0.2",
