@@ -259,15 +259,16 @@ export class EhClient {
 
   async search(options: SearchOptions): Promise<GalleryListResult> {
     const site = options.site ?? "e-hentai";
-    const key = `search:${site}:${JSON.stringify(options)}`;
+    const url = buildSearchUrl(options);
+    const key = `search:${url}`;
     return this.#cached(key, this.#shortCacheTtlMs, () => this.#searchLimiter.run(async () => {
-      const response = await this.#request(buildSearchUrl(options), site);
+      const response = await this.#request(url, site);
       return parseGalleryList(await response.text(), site);
     }));
   }
 
   async searchBatch(options: GalleryBatchSearchOptions): Promise<GalleryBatchSearchResult> {
-    const { galleries, pagesScanned, next } = await collectGallerySearchPages(options, (searchOptions) => this.search(searchOptions as SearchOptions));
+    const { galleries, pagesScanned, next } = await collectGallerySearchPages(options, (searchOptions) => this.search(searchOptions));
     return toBatchSearchResult(galleries, pagesScanned, next);
   }
 
@@ -277,7 +278,7 @@ export class EhClient {
       throw new Error(metadata?.error ?? "E-Hentai API returned no metadata for the gallery");
     }
 
-    const title = extractSimilarGalleryTitle(metadata.title ?? metadata.title_jpn);
+    const title = extractSimilarGalleryTitle(metadata.title) ?? extractSimilarGalleryTitle(metadata.title_jpn);
     let strategy: SimilarGallerySearchResult["strategy"];
     let query: string;
     if (title) {
@@ -300,7 +301,7 @@ export class EhClient {
   }
 
   async searchGalleryWorks(options: GalleryWorkSearchOptions): Promise<GalleryWorkSearchResult> {
-    const { galleries, pagesScanned, next } = await collectGallerySearchPages(options, (searchOptions) => this.search({ ...searchOptions, site: options.site ?? "e-hentai" } as SearchOptions));
+    const { galleries, pagesScanned, next } = await collectGallerySearchPages(options, (searchOptions) => this.search({ ...searchOptions, site: options.site ?? "e-hentai" }));
     const site = options.site ?? "e-hentai";
     const refs = [...new Map(galleries.map((gallery) => [`${gallery.gid}:${gallery.token.toLowerCase()}`, {
       gid: gallery.gid,

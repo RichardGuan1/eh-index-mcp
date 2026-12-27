@@ -5,6 +5,16 @@ const ref = { gid: 123, token: "123456789a" };
 const emptyResult = { galleries: [], prev: null, next: null };
 
 describe("EhViewer-compatible similar gallery search", () => {
+  it("searches the Japanese title before falling back to the artist", async () => {
+    const client = new EhClient({ fetch: vi.fn() as typeof fetch });
+    vi.spyOn(client, "getGalleryMetadata").mockResolvedValue([{
+      ...ref, title: "  ", title_jpn: "[Circle] 星図", tags: ["artist:alice"],
+    }]);
+    vi.spyOn(client, "search").mockResolvedValue(emptyResult);
+
+    await expect(client.findSimilarGalleries(ref)).resolves.toMatchObject({ strategy: "title", query: '"星図"' });
+  });
+
   it("extracts a structural title and searches it as a quoted phrase", async () => {
     const client = new EhClient({ fetch: vi.fn() as typeof fetch });
     vi.spyOn(client, "getGalleryMetadata").mockResolvedValue([{

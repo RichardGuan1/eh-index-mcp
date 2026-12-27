@@ -64,7 +64,7 @@ function workIdentity(title: string, tags: string[]): { baseTitle: string; insta
   const withoutCreator = stripped
     .replace(/^\s*(?:\([^()]+\)\s*)?\[[^\]]+\]\s*/u, "")
     .trim();
-  const suffix = extractTitleParts(title).suffix;
+  const suffix = extractTitleParts(identityTitle).suffix;
   const installment = suffix.match(/\d+(?:\.\d+)?(?:\s*\+\s*\d+(?:\.\d+)?)?/u)?.[0]?.replace(/\s+/gu, "") ?? null;
   return { baseTitle: withoutCreator, installment };
 }
@@ -94,7 +94,7 @@ function seriesTitle(baseTitle: string): string {
   return extractSimilarGalleryTitle(baseTitle) ?? baseTitle.trim();
 }
 
-function toVariant(metadata: GalleryMetadata, site: EhSite): GalleryWorkVariant {
+function toVariant(metadata: GalleryMetadata, site: EhSite, title: string): GalleryWorkVariant {
   const host = site === "exhentai" ? "exhentai.org" : "e-hentai.org";
   const tags = metadata.tags ?? [];
   return {
@@ -102,7 +102,7 @@ function toVariant(metadata: GalleryMetadata, site: EhSite): GalleryWorkVariant 
     token: metadata.token!,
     site,
     url: `https://${host}/g/${metadata.gid}/${metadata.token}/`,
-    title: metadata.title ?? metadata.title_jpn ?? `Gallery ${metadata.gid}`,
+    title,
     titleJpn: metadata.title_jpn ?? null,
     category: metadata.category ?? null,
     posted: metadata.posted ?? null,
@@ -125,7 +125,7 @@ function preferredVariant(variants: GalleryWorkVariant[], preferredGid: number |
 export function organizeGalleryWorks(metadata: GalleryMetadata[], site: EhSite): GalleryWorkOrganization {
   const refKey = (gid: string | number, token: string) => `${Number(gid)}:${token.toLowerCase()}`;
   const valid = metadata
-    .filter((entry) => !entry.error && entry.token && (entry.title || entry.title_jpn))
+    .filter((entry) => !entry.error && entry.token && (entry.title?.trim() || entry.title_jpn?.trim()))
     .sort((left, right) => refKey(left.gid, left.token!).localeCompare(refKey(right.gid, right.token!)));
   const officialKeys = new Map<string, { key: string; preferredGid: number }>();
   for (const entry of valid) {
@@ -139,7 +139,7 @@ export function organizeGalleryWorks(metadata: GalleryMetadata[], site: EhSite):
   const workGroups = new Map<string, { identity: ReturnType<typeof workIdentity>; creators: string[]; creatorAliases: string[]; preferredGid: number | null; variants: GalleryWorkVariant[]; basis: GroupingBasis }>();
 
   for (const entry of valid) {
-    const title = entry.title ?? entry.title_jpn!;
+    const title = entry.title?.trim() || entry.title_jpn!.trim();
     const tags = entry.tags ?? [];
     const identity = workIdentity(title, tags);
     const creators = namespacedValues(tags, CREATOR_NAMESPACES);
@@ -147,7 +147,8 @@ export function organizeGalleryWorks(metadata: GalleryMetadata[], site: EhSite):
     const official = officialKeys.get(refKey(entry.gid, entry.token!));
     const titleKey = normalizedKey(identity.baseTitle);
     const relatedGroups = official ? [] : [...workGroups.entries()].filter(([, candidate]) =>
-      normalizedKey(candidate.identity.baseTitle) === titleKey
+      candidate.basis !== "official-version-chain"
+      && normalizedKey(candidate.identity.baseTitle) === titleKey
       && aliases.length > 0
       && sharesCreator(candidate.creatorAliases, aliases));
     const related = relatedGroups[0];
@@ -177,7 +178,7 @@ export function organizeGalleryWorks(metadata: GalleryMetadata[], site: EhSite):
     if (official && Number(entry.gid) === official.preferredGid) {
       group.identity = identity;
     }
-    group.variants.push(toVariant(entry, site));
+    group.variants.push(toVariant(entry, site, title));
     workGroups.set(key, group);
   }
 
@@ -190,7 +191,8 @@ export function organizeGalleryWorks(metadata: GalleryMetadata[], site: EhSite):
       installment: group.identity.installment,
       creators: group.creators,
       availableLanguages,
-      groupingConfidence: group.creators.length > 0 ? "high" : group.variants.length > 1 ? "medium" : "low",
+      groupingConfidence: group.basis === "official-version-chain" ? "high"
+        : group.basis === "normalized-title-and-creator" ? "medium" : "low",
       groupingBasis: group.basis,
       groupingExplanation: group.basis === "official-version-chain"
         ? "Grouped using official current-version links from E-Hentai metadata."

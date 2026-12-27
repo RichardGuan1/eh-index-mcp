@@ -1,30 +1,33 @@
-import type { GalleryBatchSearchResult, GalleryListResult, GallerySummary, GalleryMetadata, GalleryRef, GalleryVersionComparison } from "../types.js";
+import { EhError } from "../errors.js";
+import type { GalleryBatchSearchOptions, SearchOptions, GalleryBatchSearchResult, GalleryListResult, GallerySummary, GalleryMetadata, GalleryRef, GalleryVersionComparison } from "../types.js";
 
 export async function collectGallerySearchPages(
-  options: { maxPages?: number; next?: string },
-  search: (options: Record<string, unknown>) => Promise<GalleryListResult>,
+  options: GalleryBatchSearchOptions,
+  search: (options: SearchOptions) => Promise<GalleryListResult>,
 ): Promise<{ galleries: GallerySummary[]; pagesScanned: number; next: string | null }> {
   const maxPages = options.maxPages ?? 5;
   if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 10) {
     throw new Error("maxPages must be an integer from 1 to 10");
   }
-  const { maxPages: _maxPages, next: initialNext, ...searchOptions } = options as Record<string, unknown>;
+  const { maxPages: _maxPages, next: initialNext, ...searchOptions } = options;
   const galleries: GallerySummary[] = [];
   const seenCursors = new Set<string>();
-  let next = (initialNext as string | undefined) ?? null;
+  let next = initialNext ?? null;
   let pagesScanned = 0;
 
-  for (; pagesScanned < maxPages; pagesScanned += 1) {
-    if (next) {
-      if (seenCursors.has(next)) throw new Error(`Search cursor repeated: ${next}`);
-      seenCursors.add(next);
-    }
+  while (pagesScanned < maxPages) {
+    if (next) seenCursors.add(next);
     const page = await search({ ...searchOptions, ...(next ? { next } : {}) });
     galleries.push(...page.galleries);
+    pagesScanned += 1;
     next = page.next;
-    if (!next) {
-      pagesScanned += 1;
-      break;
+    if (!next) break;
+    if (seenCursors.has(next)) {
+      throw new EhError("PARSE_ERROR", "Search returned a repeated cursor. Restart the search without a resume cursor.", {
+        retryable: false,
+        site: options.site ?? "e-hentai",
+        stage: "search-pagination",
+      });
     }
   }
   return { galleries, pagesScanned, next };

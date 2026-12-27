@@ -13,6 +13,58 @@ const gallery = (overrides: Partial<GalleryMetadata> & Pick<GalleryMetadata, "gi
 });
 
 describe("gallery work organization", () => {
+  it("keeps independent official chains separate from a same-title upload", () => {
+    const rows = [
+      gallery({ gid: 11, title: "Star Map", current_gid: "12", current_key: "000000000c" }),
+      gallery({ gid: 12, title: "Star Map" }),
+      gallery({ gid: 13, title: "Star Map", current_gid: "14", current_key: "000000000e" }),
+      gallery({ gid: 14, title: "Star Map" }),
+      gallery({ gid: 15, title: "Star Map" }),
+    ];
+    const result = organizeGalleryWorks(rows, "e-hentai");
+    expect(result.uniqueWorkCount).toBe(3);
+    const works = result.series.flatMap((series) => series.works);
+    expect(works.map((work) => work.variants.map((v) => v.gid))).toEqual(expect.arrayContaining([[12, 11], [14, 13], [15]]));
+    expect(works.find((work) => work.preferredGallery.gid === 15)?.groupingBasis).toBe("standalone");
+    expect(organizeGalleryWorks([...rows].reverse(), "e-hentai")).toEqual(result);
+  });
+
+  it("reports confidence from the evidence for each match", () => {
+    const result = organizeGalleryWorks([
+      gallery({ gid: 21, title: "Early", tags: [], current_gid: "22", current_key: "0000000016" }),
+      gallery({ gid: 22, title: "Current", tags: [] }),
+      gallery({ gid: 23, title: "Map" }),
+      gallery({ gid: 24, title: "Map [English]" }),
+      gallery({ gid: 25, title: "Other" }),
+    ], "e-hentai");
+    const works = result.series.flatMap((series) => series.works);
+    expect(works.map((work) => [work.groupingBasis, work.groupingConfidence])).toEqual(expect.arrayContaining([
+      ["official-version-chain", "high"],
+      ["normalized-title-and-creator", "medium"],
+      ["standalone", "low"],
+    ]));
+  });
+
+  it("uses the Japanese title for blank titles and skips untitled rows", () => {
+    const result = organizeGalleryWorks([
+      gallery({ gid: 31, title: "  ", title_jpn: "星図" }),
+      gallery({ gid: 32, title: "", title_jpn: "星図" }),
+      gallery({ gid: 33, title: "  ", title_jpn: " " }),
+    ], "e-hentai");
+    expect(result).toMatchObject({ galleryCount: 2, uniqueWorkCount: 1 });
+    const work = result.series[0]?.works[0];
+    expect(work?.title).toBe("星図");
+    expect(work?.variants.map((variant) => variant.title)).toEqual(["星図", "星図"]);
+  });
+
+  it("reads installments before a translated title without borrowing its numbers", () => {
+    const result = organizeGalleryWorks([
+      gallery({ gid: 41, title: "Star Map ~Chapter 10~ | Atlas [English]" }),
+      gallery({ gid: 42, title: "Star Map ~Chapter 2~ | Atlas ~Chapter 4~" }),
+    ], "e-hentai");
+    expect(result.series[0]?.works.map((work) => work.installment)).toEqual(["2", "10"]);
+  });
+
   it("groups language variants without merging separate installments", () => {
     const metadata = [
       gallery({ gid: 101, title: "[Syukurin] Mitsuha ~Chapter 10~ (Kimi no Na wa.) [Digital]", tags: ["parody:kimi no na wa.", "group:syukurin"] }),
