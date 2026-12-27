@@ -1,0 +1,31 @@
+name: Feature request · 改进建议
+description: Suggest a read-only workflow or usability improvement. 欢迎提出只读功能或体验改进建议。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Chinese is welcome. 欢迎使用中文或英文。
+        Use fictional examples. Omit cookies, private links, account data, local paths, screenshots and raw logs.
+        请勿粘贴凭据、私人链接、账号数据、本地路径、截图或原始日志。
+        For sensitive reports, follow [SECURITY.md](https://github.com/RichardGuan1/eh-index-mcp/blob/main/SECURITY.md).
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Use case · 使用场景
+      placeholder: What are you trying to accomplish?
+    validations:
+      required: true
+  - type: textarea
+    id: gap
+    attributes:
+      label: Current limitation · 目前的困难
+      placeholder: Which existing tools or instructions have you tried? What is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested improvement · 希望如何改进
+      placeholder: Describe the read-only behavior or documentation that would help. Use fictional data for examples.
+    validations:
+      required: true
