@@ -118,6 +118,21 @@ describe("gallery work organization", () => {
     expect(result.series[0]?.works[0]?.variants).toHaveLength(2);
   });
 
+  it("joins existing series when a later installment credits both creators", () => {
+    const result = organizeGalleryWorks([
+      gallery({ gid: 310, title: "Star Map ~Chapter 1~", tags: ["artist:alice"] }),
+      gallery({ gid: 311, title: "Star Map ~Chapter 2~", tags: ["artist:bob", "group:orbit"] }),
+      gallery({ gid: 312, title: "Star Map ~Chapter 3~", tags: ["artist:alice", "artist:bob"] }),
+      gallery({ gid: 313, title: "Star Map ~Chapter 4~", tags: ["group:orbit"] }),
+      gallery({ gid: 314, title: "Star Map ~Chapter 5~", tags: ["artist:carol"] }),
+    ], "e-hentai");
+
+    expect(result).toMatchObject({ uniqueWorkCount: 5, seriesCount: 2 });
+    const shared = result.series.find((series) => series.creators.includes("artist:alice"));
+    expect(shared?.creators).toEqual(["artist:alice", "artist:bob", "group:orbit"]);
+    expect(shared?.works.map((work) => work.installment)).toEqual(["1", "2", "3", "4"]);
+  });
+
   it("groups separate installments when their creator tag sets overlap", () => {
     const metadata = [
       gallery({ gid: 193, title: "[Syukurin] Mitsuha ~Chapter 9~ (Kimi no Na wa.)", tags: ["parody:kimi no na wa.", "artist:syukurin"] }),

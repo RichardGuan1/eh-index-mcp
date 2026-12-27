@@ -202,12 +202,18 @@ export function organizeGalleryWorks(metadata: GalleryMetadata[], site: EhSite):
     };
     const title = seriesTitle(group.identity.baseTitle);
     const titleKey = normalizedKey(title);
-    const related = [...seriesGroups.entries()].find(([, candidate]) =>
+    const relatedSeries = [...seriesGroups.entries()].filter(([, candidate]) =>
       normalizedKey(candidate.title) === titleKey
       && group.creatorAliases.length > 0
       && sharesCreator(candidate.creatorAliases, group.creatorAliases));
-    const seriesKey = related?.[0] ?? `${group.creators.join("|") || key}::${titleKey}`;
+    const seriesKey = relatedSeries[0]?.[0] ?? `${group.creators.join("|") || key}::${titleKey}`;
     const series = seriesGroups.get(seriesKey) ?? { title, creators: group.creators, creatorAliases: group.creatorAliases, works: [] };
+    for (const [mergeKey, candidate] of relatedSeries.slice(1)) {
+      series.creators = mergeCreators(series.creators, candidate.creators);
+      series.creatorAliases = mergeCreators(series.creatorAliases, candidate.creatorAliases);
+      series.works.push(...candidate.works);
+      seriesGroups.delete(mergeKey);
+    }
     series.creators = mergeCreators(series.creators, group.creators);
     series.creatorAliases = mergeCreators(series.creatorAliases, group.creatorAliases);
     series.works.push(work);
