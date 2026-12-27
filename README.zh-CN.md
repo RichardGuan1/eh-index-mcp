@@ -13,6 +13,7 @@
 [![CI](https://github.com/RichardGuan1/eh-index-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardGuan1/eh-index-mcp/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License](https://img.shields.io/github/license/RichardGuan1/eh-index-mcp)](https://github.com/RichardGuan1/eh-index-mcp/blob/main/LICENSE)
+[![EH Index MCP 的 Glama 评分](https://glama.ai/mcp/servers/RichardGuan1/eh-index-mcp/badges/score.svg)](https://glama.ai/mcp/servers/RichardGuan1/eh-index-mcp)
 
 [快速开始](#快速开始) · [客户端配置](#客户端配置) · [使用示例](#使用示例) · [工具目录](#工具目录) · [常见问题](#常见问题)
 

@@ -13,6 +13,7 @@
 [![CI](https://github.com/RichardGuan1/eh-index-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardGuan1/eh-index-mcp/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520.19.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License](https://img.shields.io/github/license/RichardGuan1/eh-index-mcp)](https://github.com/RichardGuan1/eh-index-mcp/blob/main/LICENSE)
+[![EH Index MCP on Glama](https://glama.ai/mcp/servers/RichardGuan1/eh-index-mcp/badges/score.svg)](https://glama.ai/mcp/servers/RichardGuan1/eh-index-mcp)
 
 [Quick start](#quick-start) · [Clients](#clients) · [Examples](#examples) · [Tool catalog](#tool-catalog) · [FAQ](#faq)
 
