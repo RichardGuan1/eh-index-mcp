@@ -1,21 +1,23 @@
 import type { GalleryMetadata, GalleryMetadataBatchResult, GalleryRef, GalleryTokenBatchResult, GalleryTokenResolution, PageRef } from "../types.js";
 
-export function matchMetadataEntries(metadata: GalleryMetadata[], entries: GalleryRef[]): GalleryMetadata[] {
-  const refKey = ({ gid, token }: GalleryRef) => `${gid}:${token.toLowerCase()}`;
-  const byKey = new Map(metadata.filter((entry) => entry.token).map((entry) => [refKey(entry as GalleryRef), entry]));
-  const byGid = new Map(metadata.map((entry) => [Number(entry.gid), entry]));
+export function matchMetadataEntries(metadata: GalleryMetadata[], entries: GalleryRef[], includeMissing = false): GalleryMetadata[] {
+  const byKey = new Map<string, GalleryMetadata>();
+  const errors = new Map<number, GalleryMetadata>();
+  for (const row of metadata) {
+    if (row.token) byKey.set(`${row.gid}:${row.token.toLowerCase()}`, row);
+    // The API can omit the token on failure. Never reuse a success by GID alone.
+    else if (row.error) errors.set(Number(row.gid), row);
+  }
   return entries.flatMap((entry) => {
-    const result = byKey.get(refKey(entry)) ?? byGid.get(entry.gid);
-    return result ? [result] : [];
+    const result = byKey.get(`${entry.gid}:${entry.token.toLowerCase()}`) ?? errors.get(entry.gid);
+    if (result) return [result];
+    return includeMissing ? [{ ...entry, error: "E-Hentai API returned no metadata for this gallery" }] : [];
   });
 }
 
-export function summarizeMetadataBatch(results: GalleryMetadata[], entries: GalleryRef[]): GalleryMetadataBatchResult {
-  const byKey = new Map(results.map((entry) => [`${entry.gid}:${entry.token?.toLowerCase() ?? ""}`, entry]));
-  const byGid = new Map(results.map((entry) => [Number(entry.gid), entry]));
-  const galleries = entries.map((entry) => byKey.get(`${entry.gid}:${entry.token.toLowerCase()}`) ?? byGid.get(entry.gid) ?? { gid: entry.gid, token: entry.token, error: "E-Hentai API returned no metadata for this gallery" });
+export function summarizeMetadataBatch(galleries: GalleryMetadata[]): GalleryMetadataBatchResult {
   const successCount = galleries.filter((entry) => !entry.error).length;
-  return { galleries, inputCount: entries.length, successCount, errorCount: entries.length - successCount, preservedOrder: true };
+  return { galleries, inputCount: galleries.length, successCount, errorCount: galleries.length - successCount, preservedOrder: true };
 }
 
 export function pageRefKey({ gid, pageToken, page }: PageRef): string {

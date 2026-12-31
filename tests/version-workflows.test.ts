@@ -68,3 +68,49 @@ describe("gallery version workflows", () => {
     await expect(client.findLatestGalleryVersion({ gid: 1, token: "1111111111" })).resolves.toEqual({ gid: 2, token: "2222222222" });
   });
 });
+
+describe("gallery reference integrity", () => {
+  const ref = { gid: 1, token: "1111111111" };
+  const wrong = { gid: 1, token: "aaaaaaaaaa" };
+  const current = { gid: 3, token: "3333333333" };
+  const root = { ...ref, current_gid: "3", current_key: current.token };
+  const clientFor = (fetch: typeof globalThis.fetch) =>
+    new EhClient({ fetch, apiIntervalMs: 0, pageIntervalMs: 0, maxRetries: 0 });
+
+  it.each([true, false])("never uses another token's success for a missing row (error present: %s)", async (error) => {
+    const client = clientFor(async () => response({
+      gmetadata: [...(error ? [{ gid: 1, error: "Invalid token" }] : []), ref],
+    }));
+    const result = await client.getGalleryMetadataBatch([wrong, ref, wrong]);
+    expect(result).toMatchObject({
+      successCount: 1, errorCount: 2,
+      galleries: [{ error: expect.any(String) }, ref, { error: expect.any(String) }],
+    });
+    await expect(client.compareGalleryVersions(ref, wrong)).rejects.toThrow("After gallery metadata failed");
+  });
+
+  it("honors the official current token and order when newer links are newest first", async () => {
+    const client = clientFor(async (_, init) => {
+      if (!init?.body) return new Response('<div id="gn">Atlas</div><div id="gnd"><a href="/g/3/aaaaaaaaaa/">Current</a>, added today<br><a href="/g/2/2222222222/">Middle</a>, added yesterday</div>');
+      const ids: [number, string][] = JSON.parse(String(init.body)).gidlist;
+      return response({ gmetadata: ids.map(([gid, token]) => gid === 1 ? root : { gid, token }) });
+    });
+    expect((await client.getGalleryChain(ref)).map(entry => entry.gid)).toEqual([1, 2, 3]);
+    expect(await client.findLatestGalleryVersion(ref)).toEqual(current);
+  });
+
+  it("reports a missing current gallery as a tool error", async () => {
+    const client = clientFor(async (_, init) => init?.body
+      ? response({ gmetadata: [root, { gid: 3, error: "Gallery not found" }] })
+      : new Response('<div id="gn">Atlas</div>'));
+    await expect(client.findLatestGalleryVersion(ref)).rejects.toMatchObject({ code: "NOT_FOUND", site: "e-hentai" });
+  });
+
+  it("keeps the HTTP error context when detail lookup fails", async () => {
+    const client = clientFor(async (_, init) => init?.body
+      ? response({ gmetadata: [root] }) : new Response("Busy", { status: 503 }));
+    await expect(client.getGalleryChain(ref)).rejects.toMatchObject({
+      code: "UPSTREAM_ERROR", site: "e-hentai", stage: "http-request", status: 503, retryable: true,
+    });
+  });
+});

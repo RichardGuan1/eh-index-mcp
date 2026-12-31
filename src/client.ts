@@ -144,12 +144,16 @@ export class EhClient {
   }
 
   async getGalleryMetadata(entries: GalleryRef[], site: EhSite = "e-hentai"): Promise<GalleryMetadata[]> {
+    return matchMetadataEntries(await this.#fetchMetadata(entries, site), entries);
+  }
+
+  async #fetchMetadata(entries: GalleryRef[], site: EhSite): Promise<GalleryMetadata[]> {
     if (entries.length === 0) return [];
     if (entries.length > 25) throw new Error("Gallery metadata accepts at most 25 entries per request");
     const refKey = ({ gid, token }: GalleryRef) => `${gid}:${token.toLowerCase()}`;
     const uniqueEntries = [...new Map(entries.map((entry) => [refKey(entry), entry])).values()];
     const key = `gdata:${site}:${JSON.stringify(uniqueEntries)}`;
-    const metadata = await this.#cached(key, this.#longCacheTtlMs, () => this.#apiLimiter.run(async () => {
+    return this.#cached(key, this.#longCacheTtlMs, () => this.#apiLimiter.run(async () => {
       const response = await this.#request(apiUrl(site), site, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -168,17 +172,16 @@ export class EhClient {
       });
       return body.gmetadata;
     }));
-    return matchMetadataEntries(metadata, entries);
   }
 
   async getGalleryMetadataBatch(entries: GalleryRef[], site: EhSite = "e-hentai"): Promise<GalleryMetadataBatchResult> {
     const galleries: GalleryMetadata[] = [];
     for (let index = 0; index < entries.length; index += 25) {
       const batch = entries.slice(index, index + 25);
-      const results = await this.getGalleryMetadata(batch, site);
-      galleries.push(...summarizeMetadataBatch(results, batch).galleries);
+      const results = await this.#fetchMetadata(batch, site);
+      galleries.push(...matchMetadataEntries(results, batch, true));
     }
-    return summarizeMetadataBatch(galleries, entries);
+    return summarizeMetadataBatch(galleries);
   }
 
   async resolveGalleryToken(ref: PageRef, site: EhSite = "e-hentai"): Promise<GalleryRef> {
@@ -532,25 +535,27 @@ export class EhClient {
     if (root.error) throw new Error(`Gallery chain lookup failed for gid ${ref.gid}: ${root.error}`);
     const candidates = new Map<number, GalleryRef>();
 
-    let detail;
-    try {
-      detail = await this.getGalleryDetail(ref, site);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`Gallery chain detail lookup failed for gid ${ref.gid}: ${reason}`, { cause: error });
-    }
+    const detail = await this.getGalleryDetail(ref, site);
     addGalleryCandidate(candidates, root.first_gid, root.first_key);
     if (detail.gallery.parent) addGalleryCandidate(candidates, detail.gallery.parent.gid, detail.gallery.parent.token);
     addGalleryCandidate(candidates, root.gid, root.token ?? ref.token);
     for (const version of detail.newerVersions) addGalleryCandidate(candidates, version.gid, version.token);
-    addGalleryCandidate(candidates, root.current_gid, root.current_key);
+    // The detail page may list the current version first or carry a stale token.
+    if (root.current_key && root.current_gid) {
+      candidates.delete(Number(root.current_gid));
+      addGalleryCandidate(candidates, root.current_gid, root.current_key);
+    }
     return (await this.getGalleryMetadataBatch([...candidates.values()], site)).galleries;
   }
 
   async findLatestGalleryVersion(ref: GalleryRef, site: EhSite = "e-hentai"): Promise<GalleryMetadata> {
     const chain = await this.getGalleryChain(ref, site);
     const latest = chain.at(-1);
-    if (!latest) throw new Error(`Gallery version chain is empty for gid ${ref.gid}`);
+    if (!latest || latest.error || !latest.token) {
+      throw new EhError("NOT_FOUND", latest?.error ?? `No current version found for gid ${ref.gid}`, {
+        retryable: false, site, stage: "gallery-version",
+      });
+    }
     return latest;
   }
 
