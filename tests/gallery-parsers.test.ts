@@ -5,7 +5,7 @@ import type { GalleryRef } from "../src/types.js";
 
 const fixture = (name: string) => readFile(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
-describe("extended HTML parsers", () => {
+describe("gallery details and torrents", () => {
   it("parses gallery details, tag strength, and newer versions", async () => {
     expect(parseGalleryDetail(await fixture("gallery-detail.html"))).toEqual({
       description: null,

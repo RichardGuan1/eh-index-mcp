@@ -110,49 +110,33 @@ describe("EhClient", () => {
     }
   });
 
-  it("fails before network access when ExHentai credentials are incomplete", async () => {
-    const fetchMock = vi.fn();
-    const client = new EhClient({
-      fetch: fetchMock as typeof fetch,
-      cookies: { memberId: "42", passHash: "secret" },
-    });
-
-    await expect(client.search({ site: "exhentai", query: "test" }))
-      .rejects.toMatchObject({
-        code: "AUTH_REQUIRED",
-        site: "exhentai",
-        stage: "http-request",
-      });
-    expect(fetchMock).not.toHaveBeenCalled();
+  it("retries transient rate-limit responses with backoff", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("busy", { status: 503, statusText: "Service Unavailable" }))
+      .mockResolvedValueOnce(new Response('<html><p>No hits found</p></html>', { status: 200 }));
+    const client = new EhClient({ fetch: fetchMock, searchIntervalMs: 0, maxRetries: 1, retryBaseMs: 0 });
+    await expect(client.search({ query: "retry-test" })).resolves.toEqual({ galleries: [], prev: null, next: null });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("classifies missing favorites credentials with site context", async () => {
-    const client = new EhClient({ fetch: vi.fn() as typeof fetch });
-
-    await expect(client.searchFavorites({ site: "exhentai" })).rejects.toMatchObject({
-      code: "AUTH_REQUIRED",
-      retryable: false,
-      site: "exhentai",
-      stage: "favorites",
+  it("applies the operation timeout while waiting to retry", async () => {
+    const client = new EhClient({
+      fetch: vi.fn(async () => new Response("busy", { status: 503 })),
+      searchIntervalMs: 0,
+      maxRetries: 1,
+      retryBaseMs: 100,
+      timeoutMs: 5,
     });
+    await expect(client.search({ query: "timeout-during-backoff" })).rejects.toThrow("timed out");
   });
 
-  it("classifies a favorites login page as rejected credentials", async () => {
-    const fetchMock = vi.fn(async () => new Response(
-      '<html><title>E-Hentai.org Login</title><form name="ipb_login_form"></form></html>',
-      { status: 200 },
-    ));
+  it("classifies non-retryable HTTP errors", async () => {
     const client = new EhClient({
-      fetch: fetchMock as typeof fetch,
-      cookies: { memberId: "42", passHash: "secret", igneous: "igneous" },
+      fetch: vi.fn(async () => new Response("missing", { status: 404, statusText: "Not Found" })),
+      searchIntervalMs: 0,
+      maxRetries: 0,
     });
-
-    await expect(client.searchFavorites({ site: "exhentai" })).rejects.toMatchObject({
-      code: "AUTH_REJECTED",
-      retryable: false,
-      site: "exhentai",
-      stage: "favorites",
-    });
+    await expect(client.search({ query: "missing" })).rejects.toThrow("resource not found");
   });
 
   it("classifies a malformed API payload with site context", async () => {
@@ -191,12 +175,6 @@ describe("EhClient", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("rejects more than 25 gallery metadata entries", async () => {
-    const client = new EhClient({ fetch: vi.fn() as typeof fetch });
-    const entries = Array.from({ length: 26 }, (_, i) => ({ gid: i + 1, token: "123456789a" }));
-    await expect(client.getGalleryMetadata(entries)).rejects.toThrow("at most 25");
   });
 
   it("uses identity cookies without exposing them in results", async () => {

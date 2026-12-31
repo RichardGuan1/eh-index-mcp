@@ -5,17 +5,11 @@ import { parseGalleryList, parseImagePage } from "../src/parsers.js";
 const fixture = (name: string) => readFile(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
 describe("HTML parsers", () => {
-  it("rejects Cloudflare challenge pages instead of returning empty results", () => {
+  it.each(["e-hentai", "exhentai"] as const)("rejects a Cloudflare challenge on %s", site => {
     const challenge = '<html><title>Just a moment...</title><div class="cf-chl-widget"></div></html>';
-    expect(() => parseGalleryList(challenge)).toThrow("Cloudflare challenge");
-  });
-
-  it("keeps the requested site on parser errors", () => {
-    const challenge = '<html><title>Just a moment...</title><div class="cf-chl-widget"></div></html>';
-    expect(() => parseGalleryList(challenge, "exhentai")).toThrowError(expect.objectContaining({
-      code: "CLOUDFLARE_CHALLENGE",
-      site: "exhentai",
-      stage: "html-parser",
+    expect(() => parseGalleryList(challenge, site)).toThrowError(expect.objectContaining({
+      code: "CLOUDFLARE_CHALLENGE", site, stage: "html-parser",
+      message: expect.stringContaining("Cloudflare challenge"),
     }));
   });
 

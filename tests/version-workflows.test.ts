@@ -69,6 +69,48 @@ describe("gallery version workflows", () => {
   });
 });
 
+describe("gallery version chain", () => {
+  it("builds a deduplicated gallery chain from API links and detail versions", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes("api.php")) {
+        const request = JSON.parse(String(init?.body));
+        const list = request.gidlist as Array<[number, string]>;
+        if (list.length === 1 && list[0]![0] === 123) return response({ gmetadata: [{ gid: 123, token: "123456789a", first_gid: "100", first_key: "aaaaaaaaaa", current_gid: "124", current_key: "bbbbbbbbbb" }] });
+        return response({ gmetadata: list.map(([gid, token]) => ({ gid, token, title: `Gallery ${gid}` })) });
+      }
+      return new Response('<script>var gid=123;var token="123456789a";var average_rating=4;</script><div id="gn">G</div><div id="gdd"><table><tr><td>Length:</td><td>1 pages</td></tr></table></div><span id="rating_count">1</span><div id="taglist"><table></table></div><div id="gnd"><a href="https://e-hentai.org/g/124/bbbbbbbbbb/">New</a>, added 2026-01-01 00:00<br></div>');
+    });
+    const client = new EhClient({ fetch: fetchMock, apiIntervalMs: 0, pageIntervalMs: 0 });
+    const result = await client.getGalleryChain({ gid: 123, token: "123456789a" });
+    expect(result.map((entry) => entry.gid)).toEqual([100, 123, 124]);
+  });
+
+  it("keeps semantic gallery-chain order even when GIDs are not chronological", async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes("api.php")) {
+        const request = JSON.parse(String(init?.body));
+        const list = request.gidlist as Array<[number, string]>;
+        if (list.length === 1 && list[0]![0] === 500) {
+          return response({ gmetadata: [{ gid: 500, token: "5000000000", first_gid: "900", first_key: "9000000000", current_gid: "100", current_key: "1000000000" }] });
+        }
+        return response({ gmetadata: list.map(([gid, token]) => ({ gid, token })) });
+      }
+      return new Response('<div id="gn">G</div><div id="gdd"><table><tr><td class="gdt1">Parent:</td><td class="gdt2"><a href="https://e-hentai.org/g/800/8000000000/">800</a></td></tr></table></div><div id="taglist"><table></table></div><div id="gnd"><a href="https://e-hentai.org/g/700/7000000000/">Middle</a>, added 2026-01-01 00:00<br><a href="https://e-hentai.org/g/100/1000000000/">Current</a>, added 2026-02-01 00:00<br></div>');
+    });
+    const client = new EhClient({ fetch: fetchMock, apiIntervalMs: 0, pageIntervalMs: 0 });
+    const result = await client.getGalleryChain({ gid: 500, token: "5000000000" });
+    expect(result.map((entry) => entry.gid)).toEqual([900, 800, 500, 700, 100]);
+  });
+
+  it("reports an API error instead of returning an empty gallery chain", async () => {
+    const client = new EhClient({
+      fetch: vi.fn(async () => response({ gmetadata: [{ gid: 123, error: "Gallery not found" }] })),
+      apiIntervalMs: 0,
+    });
+    await expect(client.getGalleryChain({ gid: 123, token: "123456789a" })).rejects.toThrow("Gallery not found");
+  });
+});
+
 describe("gallery reference integrity", () => {
   const ref = { gid: 1, token: "1111111111" };
   const wrong = { gid: 1, token: "aaaaaaaaaa" };
@@ -106,11 +148,14 @@ describe("gallery reference integrity", () => {
     await expect(client.findLatestGalleryVersion(ref)).rejects.toMatchObject({ code: "NOT_FOUND", site: "e-hentai" });
   });
 
-  it("keeps the HTTP error context when detail lookup fails", async () => {
+  it.each([
+    { status: 404, code: "NOT_FOUND", retryable: false, message: "resource not found" },
+    { status: 503, code: "UPSTREAM_ERROR", retryable: true, message: "service unavailable" },
+  ])("preserves HTTP $status from a failed detail lookup", async ({ status, code, retryable, message }) => {
     const client = clientFor(async (_, init) => init?.body
-      ? response({ gmetadata: [root] }) : new Response("Busy", { status: 503 }));
+      ? response({ gmetadata: [root] }) : new Response(null, { status }));
     await expect(client.getGalleryChain(ref)).rejects.toMatchObject({
-      code: "UPSTREAM_ERROR", site: "e-hentai", stage: "http-request", status: 503, retryable: true,
+      site: "e-hentai", stage: "http-request", status, code, retryable, message: expect.stringContaining(message),
     });
   });
 });
