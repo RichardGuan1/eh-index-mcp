@@ -64,7 +64,7 @@ function workIdentity(title: string, tags: string[]): { baseTitle: string; insta
   const withoutCreator = stripped
     .replace(/^\s*(?:\([^()]+\)\s*)?\[[^\]]+\]\s*/u, "")
     .trim();
-  const suffix = extractTitleParts(identityTitle).suffix;
+  const suffix = extractTitleParts(stripped).suffix;
   const installment = suffix.match(/\d+(?:\.\d+)?(?:\s*\+\s*\d+(?:\.\d+)?)?/u)?.[0]?.replace(/\s+/gu, "") ?? null;
   return { baseTitle: withoutCreator, installment };
 }

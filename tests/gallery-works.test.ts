@@ -286,3 +286,15 @@ describe("gallery work organization", () => {
     expect(forward.uniqueWorkCount).toBe(1);
   });
 });
+
+it.each([
+  ["Atlas (Persona 5)", null],
+  ["Atlas [English Translation 2023]", null],
+  ["Atlas ~Chapter 2~ (Persona 5) [English Translation 2023]", "2"],
+  ["Atlas ~Chapter 1.5 + 2~ | Atlas [English]", "1.5+2"],
+])("reads installments without borrowing numbers from credits in %s", (title, installment) => {
+  const result = organizeGalleryWorks([
+    gallery({ gid: 1, title, tags: ["parody:persona 5", "artist:circle"] }),
+  ], "e-hentai");
+  expect(result.series[0]?.works[0]?.installment).toBe(installment);
+});
