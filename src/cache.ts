@@ -4,40 +4,50 @@ export interface CacheClock {
 
 interface CacheEntry {
   expiresAt: number;
-  value?: unknown;
-  promise?: Promise<unknown>;
+  value: unknown;
 }
 
 export class AsyncTtlCache {
-  readonly #clock: CacheClock;
   readonly #entries = new Map<string, CacheEntry>();
+  readonly #pending = new Map<string, Promise<unknown>>();
 
-  constructor(clock: CacheClock = { now: () => Date.now() }) {
-    this.#clock = clock;
-  }
+  constructor(
+    private readonly clock: CacheClock = { now: () => Date.now() },
+    private readonly capacity = 256,
+  ) {}
 
   getOrLoad<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+    const pending = this.#pending.get(key);
+    if (pending) return pending as Promise<T>;
+
     const existing = this.#entries.get(key);
-    if (existing && (existing.promise || existing.expiresAt > this.#clock.now())) {
-      return existing.promise ? existing.promise as Promise<T> : Promise.resolve(existing.value as T);
+    if (existing) {
+      this.#entries.delete(key);
+      if (existing.expiresAt > this.clock.now()) {
+        this.#entries.set(key, existing);
+        return Promise.resolve(existing.value as T);
+      }
     }
 
-    const entry: CacheEntry = { expiresAt: this.#clock.now() + ttlMs };
-    const promise = loader().then((value) => {
-      entry.value = value;
-      entry.expiresAt = this.#clock.now() + ttlMs;
-      delete entry.promise;
+    const promise = loader().then(value => {
+      // A clear during the request must not repopulate the cache.
+      if (this.#pending.get(key) !== promise) return value;
+      const now = this.clock.now();
+      for (const [name, entry] of this.#entries) {
+        if (entry.expiresAt <= now) this.#entries.delete(name);
+      }
+      this.#entries.set(key, { value, expiresAt: now + ttlMs });
+      if (this.#entries.size > this.capacity) this.#entries.delete(this.#entries.keys().next().value!);
       return value;
-    }).catch((error: unknown) => {
-      if (this.#entries.get(key) === entry) this.#entries.delete(key);
-      throw error;
+    }).finally(() => {
+      if (this.#pending.get(key) === promise) this.#pending.delete(key);
     });
-    entry.promise = promise;
-    this.#entries.set(key, entry);
+    this.#pending.set(key, promise);
     return promise;
   }
 
   clear(): void {
     this.#entries.clear();
+    this.#pending.clear();
   }
 }
