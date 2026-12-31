@@ -1,23 +1,10 @@
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { afterEach, describe, expect, it } from "vitest";
+import type { Client } from "@modelcontextprotocol/client";
+import { describe, expect, it } from "vitest";
 import { EhClient } from "../src/client.js";
-import { createServer } from "../src/server.js";
 import { selectTools } from "../src/server/toolsets.js";
+import { connectMcp } from "./mcp-client.js";
 
-const closeables: Array<{ close(): Promise<void> }> = [];
-afterEach(async () => {
-  await Promise.all(closeables.splice(0).map(item => item.close()));
-});
-
-async function connect(env: Record<string, string>) {
-  const server = createServer(new EhClient(), selectTools(env));
-  const client = new Client({ name: "toolsets-test", version: "1" });
-  closeables.push(client, server);
-  const [local, remote] = InMemoryTransport.createLinkedPair();
-  await server.connect(remote);
-  await client.connect(local);
-  return client;
-}
+const connect = (env: Record<string, string>) => connectMcp(new EhClient(), env);
 
 async function names(client: Client) {
   return (await client.listTools()).tools.map(t => t.name).sort();

@@ -1,12 +1,6 @@
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { createServer } from "../src/server.js";
+import { describe, expect, it, vi } from "vitest";
 import { EhError } from "../src/errors.js";
-
-const closeables: Array<{ close(): Promise<void> }> = [];
-afterEach(async () => {
-  await Promise.all(closeables.splice(0).map((item) => item.close()));
-});
+import { connectMcp } from "./mcp-client.js";
 
 describe("MCP server", () => {
   it("advertises the read-only tool surface and calls gallery metadata", async () => {
@@ -20,12 +14,7 @@ describe("MCP server", () => {
         preservedOrder: true as const,
       })),
     };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const tools = await client.listTools();
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
@@ -99,12 +88,7 @@ describe("MCP server", () => {
   });
 
   it("advertises and renders the gallery research prompt", async () => {
-    const server = createServer({} as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp();
 
     const prompts = await client.listPrompts();
     expect(prompts.prompts).toEqual(expect.arrayContaining([
@@ -124,12 +108,7 @@ describe("MCP server", () => {
     expect((text as { text: string }).text).toContain("gid");
   });
   it("advertises and renders the gallery comparison prompts", async () => {
-    const server = createServer({} as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp();
 
     const prompts = await client.listPrompts();
     expect(prompts.prompts.map((prompt) => prompt.name)).toEqual(expect.arrayContaining([
@@ -153,12 +132,7 @@ describe("MCP server", () => {
     const backend = {
       checkAccess: vi.fn(async () => { throw new Error("diagnostic failed"); }),
     };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const result = await client.callTool({ name: "eh_check_access", arguments: { site: "e-hentai" } });
     expect(result.isError).toBe(true);
@@ -176,12 +150,7 @@ describe("MCP server", () => {
         });
       }),
     };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const result = await client.callTool({ name: "eh_check_access", arguments: { site: "exhentai" } });
 
@@ -200,12 +169,7 @@ describe("MCP server", () => {
   });
 
   it("advertises gallery descriptions as untrusted structured detail content", async () => {
-    const server = createServer({} as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp();
 
     const tools = await client.listTools();
     const detail = tools.tools.find((tool) => tool.name === "eh_get_gallery_detail");
@@ -271,12 +235,7 @@ describe("MCP server", () => {
         }],
       })),
     };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const batch = await client.callTool({ name: "eh_resolve_gallery_batch", arguments: { pages: [page] } });
     expect(batch.structuredContent).toEqual(await backend.resolveGalleryTokensBatch.mock.results[0]!.value);
@@ -325,21 +284,16 @@ describe("MCP server", () => {
           installment: "10",
           creators: ["group:syukurin"],
           availableLanguages: ["chinese"],
-          groupingConfidence: "high" as const,
+          groupingConfidence: "medium" as const,
           groupingBasis: "normalized-title-and-creator" as const,
           groupingExplanation: "Grouped using a normalized title and shared creator tags; this is heuristic.",
-          preferredGallery: { gid: 1, token: "123456789a", site: "e-hentai", url: "https://e-hentai.org/g/1/123456789a/", title: "Title", titleJpn: null, category: "Doujinshi", posted: null, pages: 50, rating: 4.5, languages: [] },
+          preferredGallery: { gid: 1, token: "123456789a", site: "e-hentai" as const, url: "https://e-hentai.org/g/1/123456789a/", title: "Title", titleJpn: null, category: "Doujinshi", posted: null, pages: 50, rating: 4.5, languages: [] },
           variants: [],
         }],
       }],
     };
     const backend = { searchGalleryWorks: vi.fn(async () => result) };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const response = await client.callTool({ name: "eh_search_gallery_works", arguments: { query: "test", maxPages: 2 } });
 
@@ -350,12 +304,7 @@ describe("MCP server", () => {
   it("routes authenticated watched-tag searches", async () => {
     const result = { galleries: [], prev: null, next: "cursor-2" };
     const backend = { searchWatched: vi.fn(async () => result) };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const response = await client.callTool({
       name: "eh_search_watched",
@@ -374,12 +323,7 @@ describe("MCP server", () => {
   it("routes controlled multi-page gallery searches", async () => {
     const result = { galleries: [], inputCount: 0, pagesScanned: 2, resultCount: 0, errorCount: 0 as const, preservedOrder: true as const, truncated: true, next: "cursor-3" };
     const backend = { searchBatch: vi.fn(async () => result) };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const response = await client.callTool({
       name: "eh_search_galleries_batch",
@@ -403,12 +347,7 @@ describe("MCP server", () => {
       result: { galleries: [], prev: null, next: null },
     };
     const backend = { findSimilarGalleries: vi.fn(async () => result) };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const response = await client.callTool({
       name: "eh_find_similar_galleries",
@@ -423,12 +362,7 @@ describe("MCP server", () => {
     const backend = {
       getGalleryPages: vi.fn(async () => ({ totalPages: 1, pages: [] })),
     };
-    const server = createServer(backend as never);
-    const client = new Client({ name: "test-client", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverTransport);
-    await client.connect(clientTransport);
-    closeables.push(client, server);
+    const client = await connectMcp(backend);
 
     const result = await client.callTool({
       name: "eh_get_gallery_pages",
