@@ -18,7 +18,9 @@ npm run check
 npm run pack:smoke
 ```
 
-- `npm run check` builds the server and runs the tests. For a bug fix, add a regression test using a small synthetic fixture in `tests/`.
+- `npm test` runs the source tests without building. To run one suite, use `npm test -- tests/gallery-list-modes.test.ts`.
+- `npm run check` builds the server, checks the executable and bundled parser files, then runs the tests.
+- For a bug fix, extend an existing test or fixture when it covers the same behavior. Use small synthetic examples and check that the regression fails before applying the fix.
 - `npm run pack:smoke` installs a temporary package and checks the stdio interface and HTML parser. Dependency installation can contact npm. Neither check needs an account or live gallery data.
 - `npm run smoke` is optional. It contacts the live site using the built server.
 
