@@ -5,6 +5,9 @@ import { success, toolError } from "../helpers.js";
 import {
   annotations,
   capabilitiesOutputSchema,
+  compactGallery,
+  compactVariant,
+  searchListOutputSchema,
   fileSearchOutputSchema,
   galleryBatchSearchOutputSchema,
   galleryListOutputSchema,
@@ -18,6 +21,8 @@ import {
 import { parseGalleryUrl, siteFromUrl } from "../../urls.js";
 import { buildStructuredSearchQuery, getSearchCapabilities } from "../../search-tools.js";
 
+const compactInput = z.boolean().optional().describe("Return just site, gid, token and title per hit. Defaults to full rows.");
+
 export function registerSearchTools(server: ToolRegistry, backend: EhBackend): void {
   server.registerTool(
     "eh_search_galleries",
@@ -26,16 +31,20 @@ export function registerSearchTools(server: ToolRegistry, backend: EhBackend): v
       description: "Search galleries by native query, category, rating, page count, torrent status, visibility, or cursor. Use namespace-qualified tags such as artist:name."
         + (server.has("eh_search_translated_tags") ? " Resolve translated tags with eh_search_translated_tags first." : ""),
       inputSchema: z.object({
+        compact: compactInput,
         ...searchInputShape,
         prev: z.string().optional().describe("Previous-page cursor returned by this tool"),
         next: z.string().optional().describe("Next-page cursor returned by this tool"),
         seek: z.string().optional().describe("E-Hentai seek value, such as a date or gallery ID"),
       }),
-      outputSchema: galleryListOutputSchema,
+      outputSchema: searchListOutputSchema,
       annotations,
     },
-    async (input) => {
-      try { return success("result", await backend.search(input)); } catch (error) { return toolError(error); }
+    async ({ compact, ...input }) => {
+      try {
+        const result = await backend.search(input);
+        return success("result", compact ? { ...result, galleries: result.galleries.map(row => compactGallery.parse(row)) } : result);
+      } catch (error) { return toolError(error); }
     },
   );
 
@@ -45,6 +54,7 @@ export function registerSearchTools(server: ToolRegistry, backend: EhBackend): v
       title: "Search galleries across pages",
       description: "Search up to 10 result pages without metadata expansion, deduplicate gallery references, and return a resume cursor when the page budget truncates the scan.",
       inputSchema: z.object({
+        compact: compactInput,
         ...searchInputShape,
         maxPages: z.number().int().min(1).max(10).default(5).describe("Maximum result pages to scan"),
         next: z.string().optional().describe("Resume cursor returned by a previous truncated batch search"),
@@ -52,8 +62,11 @@ export function registerSearchTools(server: ToolRegistry, backend: EhBackend): v
       outputSchema: galleryBatchSearchOutputSchema,
       annotations,
     },
-    async (input) => {
-      try { return success("result", await backend.searchBatch(input)); } catch (error) { return toolError(error); }
+    async ({ compact, ...input }) => {
+      try {
+        const result = await backend.searchBatch(input);
+        return success("result", compact ? { ...result, galleries: result.galleries.map(row => compactGallery.parse(row)) } : result);
+      } catch (error) { return toolError(error); }
     },
   );
 
@@ -154,11 +167,30 @@ export function registerSearchTools(server: ToolRegistry, backend: EhBackend): v
     "eh_search_gallery_works",
     {
       title: "Search and organize gallery works",
-      description: "Search up to 10 pages and group uploads into works and series. Check groupingBasis: high confidence uses official version links, medium uses title and creator matches, and low means standalone. galleryCount counts usable uploads after deduplication. Resume a truncated search with next.",
-      inputSchema: z.object({ ...searchInputShape, maxPages: z.number().int().min(1).max(10).default(5).describe("Maximum result pages to scan; each page consumes one rate-limited search request"), next: z.string().optional().describe("Resume cursor returned by a previous truncated work search") }),
+      description: "Group uploads into works and series. Check groupingBasis for official versus inferred matches. Report omissions when partial is true and resume truncated searches with next. galleryCount counts usable uploads after deduplication.",
+      inputSchema: z.object({
+        ...searchInputShape,
+        compact: z.boolean().optional().describe("Keep grouping evidence, language and gallery references but omit verbose variant details and explanations."),
+        maxPages: z.number().int().min(1).max(10).default(5).describe("Maximum result pages to scan, each requiring a rate-limited search request"),
+        next: z.string().optional().describe("Resume cursor returned by a previous truncated work search"),
+      }),
       outputSchema: galleryWorkSearchOutputSchema,
       annotations,
     },
-    async (input) => { try { return success("result", await backend.searchGalleryWorks(input)); } catch (error) { return toolError(error); } },
+    async ({ compact, ...input }) => {
+      try {
+        const result = await backend.searchGalleryWorks(input);
+        if (!compact) return success("result", result);
+        const series = result.series.map(group => ({
+          ...group,
+          works: group.works.map(({ groupingExplanation, preferredGallery, variants, ...work }) => ({
+            ...work,
+            preferredGallery: compactVariant.parse(preferredGallery),
+            variants: variants.map(row => compactVariant.parse(row)),
+          })),
+        }));
+        return success("result", { ...result, series });
+      } catch (error) { return toolError(error); }
+    },
   );
 }

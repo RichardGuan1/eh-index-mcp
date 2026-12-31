@@ -125,6 +125,10 @@ try {
     || workSearch.result?.uniqueWorkCount > workSearch.result?.galleryCount
     || workSearch.result?.seriesCount > workSearch.result?.uniqueWorkCount
     || organizedVariants.length !== workSearch.result?.galleryCount
+    || workSearch.result.searchedGalleryCount !== workSearch.result.galleryCount
+      + workSearch.result.duplicateCount + workSearch.result.metadataErrorCount + workSearch.result.untitledCount
+    || workSearch.result.omissions.length !== workSearch.result.metadataErrorCount + workSearch.result.untitledCount
+    || workSearch.result.partial !== (workSearch.result.omissions.length > 0)
   ) {
     throw new Error("Gallery work search returned inconsistent organization counts");
   }

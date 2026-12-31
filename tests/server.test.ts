@@ -269,6 +269,7 @@ describe("MCP server", () => {
     const result = {
       pagesScanned: 2,
       searchedGalleryCount: 3,
+      duplicateCount: 1, metadataErrorCount: 0, untitledCount: 0, partial: false, omissions: [],
       galleryCount: 2,
       uniqueWorkCount: 1,
       seriesCount: 1,
@@ -376,4 +377,25 @@ describe("MCP server", () => {
       2,
     );
   });
+});
+
+it.each(["eh_search_galleries", "eh_search_galleries_batch"])("compacts %s without modifying cached rows or cursors", async name => {
+  const ref = { site: "exhentai" as const, gid: 12, token: "123456789a", title: "Atlas" };
+  const row = { ...ref, url: "https://exhentai.org/g/12/123456789a/", pages: 30, rating: 4,
+    category: "Manga", tags: ["artist:Star"], posted: "2026", uploader: "Star", thumbnailUrl: null };
+  const page = { galleries: [row], prev: null, next: "cursor-2" };
+  const batch = { galleries: [row], inputCount: 1, pagesScanned: 1, resultCount: 1,
+    errorCount: 0 as const, preservedOrder: true as const, truncated: true, next: page.next };
+  const backend = { search: vi.fn(async () => page), searchBatch: vi.fn(async () => batch) };
+  const client = await connectMcp(backend);
+  const args = { site: "exhentai", query: "Atlas" };
+  const short = await client.callTool({ name, arguments: { ...args, compact: true } });
+  const full = await client.callTool({ name, arguments: args });
+  const result = name === "eh_search_galleries" ? page : batch;
+  expect(short.structuredContent).toEqual({ result: { ...result, galleries: [ref] } });
+  expect(short.content).toEqual([{ type: "text", text: JSON.stringify(short.structuredContent) }]);
+  expect(full.structuredContent).toEqual({ result });
+  expect(JSON.stringify(full.structuredContent)).toContain("artist:Star");
+  const handler = name === "eh_search_galleries" ? backend.search : backend.searchBatch;
+  expect(handler.mock.calls[0]).toEqual(handler.mock.calls[1]);
 });

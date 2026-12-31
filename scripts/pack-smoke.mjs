@@ -82,6 +82,17 @@ try {
     && tool.outputSchema)) {
     throw new Error("Packed server exposed an invalid read-only tool contract");
   }
+  for (const name of ["eh_search_galleries", "eh_search_galleries_batch", "eh_search_gallery_works"]) {
+    const tool = tools.tools.find(item => item.name === name);
+    if (tool?.inputSchema.properties?.compact?.type !== "boolean") {
+      throw new Error(`Missing compact option on ${name}`);
+    }
+  }
+  const workFields = tools.tools.find(item => item.name === "eh_search_gallery_works")
+    ?.outputSchema?.properties?.result?.required;
+  if (!["duplicateCount", "partial", "metadataErrorCount", "untitledCount", "omissions"].every(field => workFields?.includes(field))) {
+    throw new Error("Missing work search completeness fields");
+  }
   const prompts = await client.listPrompts();
   if (prompts.prompts.length !== 4) throw new Error("Expected four read-only prompts");
   if (!prompts.prompts.some((prompt) => prompt.name === "eh_gallery_research")) {

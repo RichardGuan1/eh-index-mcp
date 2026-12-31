@@ -315,6 +315,11 @@ export interface GalleryWorkSearchOptions extends Omit<SearchOptions, "prev" | "
 export interface GalleryWorkSearchResult extends GalleryWorkOrganization {
   pagesScanned: number;
   searchedGalleryCount: number;
+  duplicateCount: number;
+  metadataErrorCount: number;
+  untitledCount: number;
+  partial: boolean;
+  omissions: Array<GalleryRef & { site: EhSite; reason: "metadata_error" | "missing_title" }>;
   truncated: boolean;
   next: string | null;
 }

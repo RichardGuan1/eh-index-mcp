@@ -40,13 +40,13 @@ import { assertNotChallengePage, parseArchiveOptions, parseFavoriteCategories, p
 import { SerialRateLimiter } from "./rate-limiter.js";
 import { AsyncTtlCache } from "./cache.js";
 import { parseTagTranslationDatabase, searchTranslatedTags } from "./tag-translations.js";
-import { organizeGalleryWorks } from "./gallery-works.js";
+import { organizeGalleryWorks, workOmissionReason } from "./gallery-works.js";
 import { extractSimilarGalleryTitle } from "./gallery-title.js";
 import { VERSION } from "./version.js";
 import { EhError } from "./errors.js";
 import { isFavoritesPage, isLoginPage, authRejected, authRequired, validateCookies } from "./client/auth.js";
 import { matchMetadataEntries, summarizeMetadataBatch, pageRefKey, summarizeTokenBatch } from "./client/metadata.js";
-import { collectGallerySearchPages, toBatchSearchResult, addGalleryCandidate, compareGalleryMetadata } from "./client/search.js";
+import { collectGallerySearchPages, deduplicateGallerySummaries, toBatchSearchResult, addGalleryCandidate, compareGalleryMetadata } from "./client/search.js";
 import { tagDefinitionCacheKey, tagDefinitionUrl, galleryCacheKey, popularCacheKey, galleryPagesCacheKey, imagePageCacheKey, collectGalleryPages } from "./client/pages.js";
 import { createHttpRequester, readResponseText, readTextWithLimit } from "./client/transport.js";
 const TAG_TRANSLATION_DATABASE_URL = "https://raw.githubusercontent.com/EhTagTranslation/Database/release/db.text.json";
@@ -306,15 +306,32 @@ export class EhClient {
   async searchGalleryWorks(options: GalleryWorkSearchOptions): Promise<GalleryWorkSearchResult> {
     const { galleries, pagesScanned, next } = await collectGallerySearchPages(options, (searchOptions) => this.search({ ...searchOptions, site: options.site ?? "e-hentai" }));
     const site = options.site ?? "e-hentai";
-    const refs = [...new Map(galleries.map((gallery) => [`${gallery.gid}:${gallery.token.toLowerCase()}`, {
-      gid: gallery.gid,
-      token: gallery.token,
-    }])).values()];
-    const organized = organizeGalleryWorks((await this.getGalleryMetadataBatch(refs, site)).galleries, site);
+    const refs = deduplicateGallerySummaries(galleries).map(({ gid, token }) => ({ gid, token }));
+    const batch = await this.getGalleryMetadataBatch(refs, site);
+    // Batch rows follow input order, including errors that have no token of their own.
+    const omissions: GalleryWorkSearchResult["omissions"] = [];
+    let metadataErrorCount = 0;
+    refs.forEach((ref, index) => {
+      const reason = workOmissionReason(batch.galleries[index]);
+      if (!reason) return;
+      omissions.push({ ...ref, site, reason });
+      if (reason === "metadata_error") metadataErrorCount++;
+    });
+    const untitledCount = omissions.length - metadataErrorCount;
+    if (refs.length && omissions.length === refs.length) {
+      throw new EhError(metadataErrorCount ? "UPSTREAM_ERROR" : "PARSE_ERROR",
+        `No usable metadata for ${refs.length} matches (${metadataErrorCount} failed, ${untitledCount} untitled).`,
+        { retryable: false, site, stage: "work-metadata" });
+    }
     return {
-      ...organized,
+      ...organizeGalleryWorks(batch.galleries, site),
       pagesScanned,
       searchedGalleryCount: galleries.length,
+      duplicateCount: galleries.length - refs.length,
+      partial: omissions.length > 0,
+      metadataErrorCount,
+      untitledCount,
+      omissions,
       truncated: next !== null,
       next,
     };

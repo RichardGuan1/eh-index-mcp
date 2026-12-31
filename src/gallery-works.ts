@@ -122,10 +122,16 @@ function preferredVariant(variants: GalleryWorkVariant[], preferredGid: number |
   })[0]!;
 }
 
+export function workOmissionReason(entry: GalleryMetadata | undefined) {
+  if (!entry || entry.error || !entry.token) return "metadata_error";
+  if (!entry.title?.trim() && !entry.title_jpn?.trim()) return "missing_title";
+  return null;
+}
+
 export function organizeGalleryWorks(metadata: GalleryMetadata[], site: EhSite): GalleryWorkOrganization {
   const refKey = (gid: string | number, token: string) => `${Number(gid)}:${token.toLowerCase()}`;
   const valid = metadata
-    .filter((entry) => !entry.error && entry.token && (entry.title?.trim() || entry.title_jpn?.trim()))
+    .filter(entry => !workOmissionReason(entry))
     .sort((left, right) => refKey(left.gid, left.token!).localeCompare(refKey(right.gid, right.token!)));
   const officialKeys = new Map<string, { key: string; preferredGid: number }>();
   for (const entry of valid) {

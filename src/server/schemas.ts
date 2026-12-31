@@ -49,8 +49,11 @@ export const galleryListSchema = z.object({
   next: z.string().nullable(),
 });
 export const galleryListOutputSchema = z.object({ result: galleryListSchema });
+export const compactGallery = gallerySummarySchema.pick({ site: true, gid: true, token: true, title: true });
+const searchRows = z.array(z.union([gallerySummarySchema, compactGallery.strict()]));
+export const searchListOutputSchema = z.object({ result: galleryListSchema.extend({ galleries: searchRows }) });
 export const galleryBatchSearchOutputSchema = z.object({ result: z.object({
-  galleries: z.array(gallerySummarySchema),
+  galleries: searchRows,
   inputCount: z.number().int().nonnegative(),
   pagesScanned: z.number().int().positive(),
   resultCount: z.number().int().nonnegative(),
@@ -81,9 +84,22 @@ export const galleryPagesSchema = z.object({
     thumbnailOffsetX: z.number().int().nullable(),
   })),
 });
+const workVariant = gallerySchema.extend({
+  site: siteSchema, url: z.string().url(), title: z.string(), titleJpn: z.string().nullable(),
+  category: z.string().nullable(), posted: z.string().nullable(), pages: z.number().nullable(),
+  rating: z.number().nullable(), languages: z.array(z.string()),
+});
+export const compactVariant = workVariant.pick({ site: true, gid: true, token: true, languages: true });
+const searchVariant = z.union([workVariant, compactVariant.strict()]);
+
 export const galleryWorkSearchOutputSchema = z.object({ result: z.object({
   pagesScanned: z.number().int().positive(),
   searchedGalleryCount: z.number().int().nonnegative(),
+  duplicateCount: z.number().int().nonnegative(),
+  partial: z.boolean(),
+  metadataErrorCount: z.number().int().nonnegative(),
+  untitledCount: z.number().int().nonnegative(),
+  omissions: z.array(gallerySchema.extend({ site: siteSchema, reason: z.enum(["metadata_error", "missing_title"]) })),
   galleryCount: z.number().int().nonnegative(),
   uniqueWorkCount: z.number().int().nonnegative(),
   seriesCount: z.number().int().nonnegative(),
@@ -93,9 +109,9 @@ export const galleryWorkSearchOutputSchema = z.object({ result: z.object({
     key: z.string(), title: z.string(), creators: z.array(z.string()),
     works: z.array(z.object({
       key: z.string(), title: z.string(), installment: z.string().nullable(), creators: z.array(z.string()), availableLanguages: z.array(z.string()),
-      groupingConfidence: z.enum(["high", "medium", "low"]), groupingBasis: z.enum(["official-version-chain", "normalized-title-and-creator", "standalone"]), groupingExplanation: z.string(),
-      preferredGallery: z.object({ gid: z.number(), token: z.string(), site: siteSchema, url: z.string().url(), title: z.string(), titleJpn: z.string().nullable(), category: z.string().nullable(), posted: z.string().nullable(), pages: z.number().nullable(), rating: z.number().nullable(), languages: z.array(z.string()) }),
-      variants: z.array(z.object({ gid: z.number(), token: z.string(), site: siteSchema, url: z.string().url(), title: z.string(), titleJpn: z.string().nullable(), category: z.string().nullable(), posted: z.string().nullable(), pages: z.number().nullable(), rating: z.number().nullable(), languages: z.array(z.string()) })),
+      groupingConfidence: z.enum(["high", "medium", "low"]), groupingBasis: z.enum(["official-version-chain", "normalized-title-and-creator", "standalone"]), groupingExplanation: z.string().optional(),
+      preferredGallery: searchVariant,
+      variants: z.array(searchVariant),
     })),
   })),
 }) });
