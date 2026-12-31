@@ -114,14 +114,34 @@ describe("extended EhClient workflows", () => {
     await expect(client.searchFavorites({})).rejects.toThrow("expired or were rejected");
   });
 
-  it("reports ExHentai as reachable but unauthenticated when cookies are missing", async () => {
-    const client = new EhClient({ fetch: vi.fn() as typeof fetch, pageLimiter: noWait() });
-    await expect(client.checkAccess("exhentai")).resolves.toEqual(expect.objectContaining({
-      site: "exhentai",
-      reachable: true,
-      authenticated: false,
-      cloudflareChallenge: false,
-    }));
+  it("leaves reachability unknown when missing credentials prevent an ExHentai probe", async () => {
+    const fetch = vi.fn();
+    const client = new EhClient({ fetch, pageLimiter: noWait() });
+    await expect(client.checkAccess("exhentai")).resolves.toMatchObject({
+      site: "exhentai", reachable: null, authenticated: false,
+      credentialsProvided: false, cloudflareChallenge: false, status: null,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("records HTTP reachability even when access is forbidden", async () => {
+    const client = new EhClient({
+      cookies: { memberId: "42", passHash: "example" },
+      fetch: async () => new Response("Forbidden", { status: 403 }),
+    });
+    await expect(client.checkAccess()).resolves.toMatchObject({
+      reachable: true, authenticated: null, status: 403,
+    });
+  });
+
+  it("retains the observed status when a challenge prevents authentication", async () => {
+    const client = new EhClient({
+      cookies: { memberId: "42", passHash: "example" },
+      fetch: async () => new Response('<title>Just a moment...</title><div id="challenge-platform"></div>'),
+    });
+    await expect(client.checkAccess()).resolves.toMatchObject({
+      reachable: true, authenticated: null, cloudflareChallenge: true, status: 200,
+    });
   });
 
   it("validates supplied cookies against the authenticated favorites endpoint", async () => {

@@ -48,7 +48,7 @@ import { isFavoritesPage, isLoginPage, authRejected, authRequired, validateCooki
 import { matchMetadataEntries, summarizeMetadataBatch, pageRefKey, summarizeTokenBatch } from "./client/metadata.js";
 import { collectGallerySearchPages, toBatchSearchResult, addGalleryCandidate, compareGalleryMetadata } from "./client/search.js";
 import { tagDefinitionCacheKey, tagDefinitionUrl, galleryCacheKey, popularCacheKey, galleryPagesCacheKey, imagePageCacheKey, collectGalleryPages } from "./client/pages.js";
-import { createHttpRequester, HttpStatusError, readResponseText, readTextWithLimit } from "./client/transport.js";
+import { createHttpRequester, readResponseText, readTextWithLimit } from "./client/transport.js";
 const TAG_TRANSLATION_DATABASE_URL = "https://raw.githubusercontent.com/EhTagTranslation/Database/release/db.text.json";
 const TAG_TRANSLATION_CACHE_TTL_MS = 24 * 60 * 60 * 1_000;
 const TAG_TRANSLATION_MAX_BYTES = 8 * 1024 * 1024;
@@ -496,8 +496,10 @@ export class EhClient {
     const probeUrl = credentialsProvided
       ? `https://${site === "exhentai" ? "exhentai.org" : "e-hentai.org"}/favorites.php`
       : `https://${site === "exhentai" ? "exhentai.org" : "e-hentai.org"}/`;
+    let status: number | null = null;
     try {
       const response = await this.#pageLimiter.run(() => this.#request(probeUrl, site));
+      status = response.status;
       const html = await readResponseText(response, site);
       assertNotChallengePage(html, site);
       const verified = credentialsProvided && isFavoritesPage(html);
@@ -507,7 +509,7 @@ export class EhClient {
         credentialsProvided,
         authenticated: credentialsProvided ? (verified ? true : null) : false,
         cloudflareChallenge: false,
-        status: response.status,
+        status,
         message: !credentialsProvided
           ? "Public access available; no credentials provided"
           : verified
@@ -516,15 +518,18 @@ export class EhClient {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const authenticationRequired = /requires EH_MEMBER_ID|Favorites require/i.test(message);
-      const authenticationRejected = /login page|credentials expired|credentials.*rejected/i.test(message);
+      // A local credential check can fail before any request. Only an observed
+      // HTTP response establishes reachability, even if its body is unusable.
+      const failure = error instanceof EhError ? error : undefined;
+      status = failure?.status ?? status;
+      const loginPage = failure?.code === "AUTH_REJECTED" && failure.stage === "html-parser";
       return {
         site,
-        reachable: authenticationRequired || authenticationRejected ? true : null,
+        reachable: status === null ? null : true,
         credentialsProvided,
-        authenticated: authenticationRejected ? false : credentialsProvided ? null : false,
-        cloudflareChallenge: /Cloudflare challenge/i.test(message),
-        status: error instanceof HttpStatusError ? error.status ?? null : null,
+        authenticated: !credentialsProvided || loginPage || status === 401 ? false : null,
+        cloudflareChallenge: failure?.code === "CLOUDFLARE_CHALLENGE",
+        status,
         message,
       };
     }
