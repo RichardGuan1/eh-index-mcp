@@ -44,7 +44,7 @@ EH Index MCP 通过标准输入输出（stdio）连接 AI 客户端。它提供 
 }
 ```
 
-源码版可[按需启用工具](#按需启用工具)，减少客户端加载的工具数量。
+想减少客户端加载的工具数量，可以试试[只启用 12 个常用工具的配置](#按需启用工具)。
 
 **3. 验证连接**
 
@@ -167,6 +167,21 @@ npm install --global eh-index-mcp
 
 对于 `Star Map ~Chapter 2~ | 星图` 这样的双语标题，工具从原题提取章节编号。主标题为空时使用日文标题，两者都为空时跳过该条记录。
 
+**检查结果是否完整。** 假设搜到 4 条投稿，其中 1 条重复、1 条未能取得元数据，最终只有 2 条参与归组。此时返回 `searchedGalleryCount: 4`、`duplicateCount: 1`、`metadataErrorCount: 1`、`untitledCount: 0` 和 `galleryCount: 2`。
+
+- `partial: true` 表示去重后仍有投稿无法归组。`omissions` 逐条保留站点、GID、Token 和原因，取不到元数据为 `metadata_error`，主标题和日文标题都为空为 `missing_title`。单纯去重不会触发此标记。
+- `truncated: true` 表示还有未扫描的搜索页，可用 `next` 续查。这两个标记可能同时为真。
+- 搜到的投稿全部无法归组时，工具在 `work-metadata` 阶段报错。确实没有命中时仍会成功返回空列表。
+
+### 精简搜索结果
+
+调用时加入 `"compact": true` 即可精简输出。默认返回完整结果。两种模式扫描相同的页面，保留相同的计数和分页游标。
+
+- `eh_search_galleries` 和 `eh_search_galleries_batch` 每条投稿只保留 `site`、`gid`、`token` 和 `title`。
+- `eh_search_gallery_works` 保留系列、作品、归组依据、置信度、语言和所有画廊引用，省略各版本的详细元数据和重复的归组说明。
+
+例如，向 `eh_search_gallery_works` 传入 `{"query":"Star Map","maxPages":2,"compact":true}`，先浏览归组结果，再按需查看单条投稿。
+
 ### 在受控页数内跨页搜索
 
 `eh_search_galleries_batch` 最多扫描十页普通搜索结果，不抓取画廊元数据。它会去重画廊引用，返回已扫描页数，并在达到页数上限时提供可继续使用的游标。若一次扫描中出现重复游标，工具会在 `search-pagination` 阶段返回 `PARSE_ERROR`。重新搜索时请去掉 `next`。
@@ -187,7 +202,7 @@ npm install --global eh-index-mcp
 
 ### 按需启用工具
 
-**目前仅源码版支持。** 已发布的 0.3.1 会忽略这些设置。可按[客户端配置](#客户端配置)中的源码方式试用。
+**需要 0.4.0 或更高版本。** 旧版本会忽略这些设置。需要排除特定工具时，请先在客户端确认服务版本。
 
 不配置时保留全部 30 个工具。日常搜索、作品归组、元数据查询、版本比较和标签查询可以用下面这套组合。把这段配置合并到客户端的 `eh-index` 条目中，保留已有环境变量。重启服务并刷新工具列表后，应看到 **12 个工具和全部 4 个提示词**。
 

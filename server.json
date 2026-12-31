@@ -7,13 +7,13 @@
     "url": "https://github.com/RichardGuan1/eh-index-mcp",
     "source": "github"
   },
-  "version": "0.3.1",
+  "version": "0.4.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "eh-index-mcp",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "transport": {
         "type": "stdio"
       },
@@ -44,6 +44,34 @@
           "description": "Optional Cloudflare session cookie for compatibility with an existing browser session.",
           "isRequired": false,
           "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "EH_TOOLSETS",
+          "description": "Comma-separated toolsets: search, gallery, tags, pages, account, torrents, default (search, gallery, tags), or all. Omit for all tools unless EH_TOOLS is set.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "EH_TOOLS",
+          "description": "Comma-separated tool names. Used alone, only these tools are enabled. With EH_TOOLSETS, adds tools to those sets.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "EH_EXCLUDE_TOOLS",
+          "description": "Comma-separated tool names to remove from the selection, including explicitly enabled tools.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "EH_HIDE_UNAUTHENTICATED_TOOLS",
+          "description": "Set to 1 to hide account tools except access diagnostics when the member ID or pass hash is missing. Defaults to 0.",
+          "isRequired": false,
+          "isSecret": false,
           "format": "string"
         }
       ]

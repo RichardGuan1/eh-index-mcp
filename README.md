@@ -44,7 +44,7 @@ If your client uses `mcpServers`, add the JSON below to its configuration. If ot
 }
 ```
 
-To reduce the number of tools in a source build, see [tool selection](#choose-which-tools-to-expose).
+For a smaller tool list, try the [12-tool configuration](#choose-which-tools-to-expose).
 
 **3. Verify the connection**
 
@@ -167,6 +167,21 @@ Check `groupingBasis` and `groupingConfidence` before treating uploads as versio
 
 For bilingual titles such as `Star Map ~Chapter 2~ | Atlas`, the chapter number comes from the original title. If the main title is blank, the tool uses the Japanese title. Rows without a usable title are skipped.
 
+**Check for missing results.** For example, if a search finds four uploads, one is a duplicate and one metadata lookup fails, only two uploads enter the grouping step. The result reports `searchedGalleryCount: 4`, `duplicateCount: 1`, `metadataErrorCount: 1`, `untitledCount: 0` and `galleryCount: 2`.
+
+- `partial: true` means some unique uploads could not be grouped. Each entry in `omissions` preserves the site, GID, token and reason (`metadata_error` or `missing_title`). Duplicates alone do not make a result partial.
+- `truncated: true` means more search pages are available. Resume with `next`. Both flags can be true.
+- If every match is unusable, the tool reports an error at `work-metadata`. A search with no matches still succeeds with an empty list.
+
+### Request smaller search results
+
+Add `"compact": true` to a tool call. The default is full output. Both modes scan the same pages, preserve cursors and return the same counts.
+
+- `eh_search_galleries` and `eh_search_galleries_batch` keep only `site`, `gid`, `token` and `title` per hit.
+- `eh_search_gallery_works` keeps the series, works, grouping basis, confidence, languages and all gallery references. It omits detailed variant metadata and the repeated grouping explanation.
+
+For example, pass `{"query":"Star Map","maxPages":2,"compact":true}` to `eh_search_gallery_works` to get a short overview before inspecting individual uploads.
+
 ### Search across a controlled page budget
 
 `eh_search_galleries_batch` scans up to ten ordinary search pages without fetching gallery metadata. It deduplicates gallery references, reports the pages scanned, and returns a resume cursor when the requested page budget truncates the scan. If the site repeats a cursor within a scan, the tool reports `PARSE_ERROR` at `search-pagination`. Restart without `next`.
@@ -187,7 +202,7 @@ For bilingual titles such as `Star Map ~Chapter 2~ | Atlas`, the chapter number 
 
 ### Choose which tools to expose
 
-**Source builds only.** The published 0.3.1 package ignores these settings. Use the local checkout instructions under [Clients](#clients) to try them before release.
+**Requires 0.4.0 or later.** Older versions ignore these settings. Check the server version reported by your client before relying on exclusions.
 
 With no selection the server exposes all 30 tools. For a smaller catalog with search, grouping, metadata, version comparison and tag lookup, merge this fragment into your client's `eh-index` entry. Keep any existing environment settings. Restart the server and refresh the tool list. Expect **12 tools and all 4 prompts**.
 

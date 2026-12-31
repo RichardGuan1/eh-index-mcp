@@ -44,7 +44,7 @@ describe("package layout", () => {
     const lockfile = JSON.parse(read("package-lock.json"));
     const manifest = JSON.parse(read("server.json"));
     const glama = JSON.parse(read("glama.json"));
-    expect(VERSION).toBe("0.3.1");
+    expect(VERSION).toBe("0.4.0");
     expect(glama.version).toBe(VERSION);
     expect(lockfile.packages[""].engines).toEqual(packageJson.engines);
     expect(packageJson.version).toBe(VERSION);
@@ -59,6 +59,11 @@ describe("package layout", () => {
       version: VERSION,
       transport: { type: "stdio" },
     })]);
+    const variables = manifest.packages[0].environmentVariables;
+    for (const name of ["EH_TOOLSETS", "EH_TOOLS", "EH_EXCLUDE_TOOLS", "EH_HIDE_UNAUTHENTICATED_TOOLS"]) {
+      expect(variables).toContainEqual(expect.objectContaining({ name, isRequired: false, format: "string" }));
+      for (const readme of readmes) expect(readme).toContain(name);
+    }
     expect(readmes[0]).toContain("30 read-only tools");
     expect(readmes[1]).toContain("30 个只读工具");
     for (const readme of readmes) {
