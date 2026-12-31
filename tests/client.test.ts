@@ -214,3 +214,17 @@ describe("EhClient", () => {
     expect(await client.getGalleryMetadata([{ gid: 1, token: "123456789a" }])).toEqual([]);
   });
 });
+
+it.each(["html", "api", "translations"])("classifies an interrupted %s body after headers", async (kind) => {
+  const client = new EhClient({
+    fetch: async () => new Response(new ReadableStream({
+      start(controller) { controller.error(new TypeError("terminated")); },
+    })),
+  });
+  const request = kind === "html" ? client.search({}) : kind === "api"
+    ? client.getGalleryMetadata([{ gid: 1, token: "123456789a" }])
+    : client.searchTranslatedTags("Atlas");
+  await expect(request).rejects.toMatchObject({
+    code: "NETWORK_ERROR", retryable: true, stage: "http-body", site: "e-hentai",
+  });
+});

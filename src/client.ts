@@ -47,8 +47,8 @@ import { EhError } from "./errors.js";
 import { isFavoritesPage, isLoginPage, authRejected, authRequired, validateCookies } from "./client/auth.js";
 import { matchMetadataEntries, summarizeMetadataBatch, pageRefKey, summarizeTokenBatch } from "./client/metadata.js";
 import { collectGallerySearchPages, toBatchSearchResult, addGalleryCandidate, compareGalleryMetadata } from "./client/search.js";
-import { tagDefinitionCacheKey, tagDefinitionUrl, galleryCacheKey, popularCacheKey, galleryPagesCacheKey, imagePageCacheKey, combineGalleryPages } from "./client/pages.js";
-import { createHttpRequester, HttpStatusError, readTextWithLimit, retryAfterMilliseconds, serializeCookies, sleepWithSignal } from "./client/transport.js";
+import { tagDefinitionCacheKey, tagDefinitionUrl, galleryCacheKey, popularCacheKey, galleryPagesCacheKey, imagePageCacheKey, collectGalleryPages } from "./client/pages.js";
+import { createHttpRequester, HttpStatusError, readResponseText, readTextWithLimit } from "./client/transport.js";
 const TAG_TRANSLATION_DATABASE_URL = "https://raw.githubusercontent.com/EhTagTranslation/Database/release/db.text.json";
 const TAG_TRANSLATION_CACHE_TTL_MS = 24 * 60 * 60 * 1_000;
 const TAG_TRANSLATION_MAX_BYTES = 8 * 1024 * 1024;
@@ -129,7 +129,7 @@ export class EhClient {
   }
 
   async #readJson<T>(response: Response, site: EhSite): Promise<T> {
-    const text = await response.text();
+    const text = await readResponseText(response, site);
     try {
       return JSON.parse(text) as T;
     } catch (error) {
@@ -266,7 +266,7 @@ export class EhClient {
     const key = `search:${url}`;
     return this.#cached(key, this.#shortCacheTtlMs, () => this.#searchLimiter.run(async () => {
       const response = await this.#request(url, site);
-      return parseGalleryList(await response.text(), site);
+      return parseGalleryList(await readResponseText(response, site), site);
     }));
   }
 
@@ -324,7 +324,7 @@ export class EhClient {
     const key = `hash:${site}:${sha1.toLowerCase()}`;
     return this.#cached(key, this.#shortCacheTtlMs, () => this.#searchLimiter.run(async () => {
       const response = await this.#request(buildHashSearchUrl(sha1, site), site);
-      return parseGalleryList(await response.text(), site);
+      return parseGalleryList(await readResponseText(response, site), site);
     }));
   }
 
@@ -350,7 +350,7 @@ export class EhClient {
     const key = `favorites:${site}:${JSON.stringify(options)}`;
     return this.#cached(key, this.#shortCacheTtlMs, () => this.#searchLimiter.run(async () => {
       const response = await this.#request(buildFavoritesUrl(options), site);
-      const html = await response.text();
+      const html = await readResponseText(response, site);
       if (isLoginPage(html)) {
         throw authRejected("E-Hentai favorites credentials expired or were rejected; refresh EH_MEMBER_ID and EH_PASS_HASH", site, "favorites");
       }
@@ -366,7 +366,7 @@ export class EhClient {
     const key = `watched:${site}:${JSON.stringify(options)}`;
     return this.#cached(key, this.#shortCacheTtlMs, () => this.#searchLimiter.run(async () => {
       const response = await this.#request(buildWatchedUrl(options), site);
-      const html = await response.text();
+      const html = await readResponseText(response, site);
       if (isLoginPage(html)) {
         throw authRejected("E-Hentai watched credentials expired or were rejected; refresh EH_MEMBER_ID and EH_PASS_HASH", site, "watched");
       }
@@ -380,7 +380,7 @@ export class EhClient {
     }
     return this.#searchLimiter.run(async () => {
       const response = await this.#request(buildFavoritesUrl({ site, category: "all" }), site);
-      const html = await response.text();
+      const html = await readResponseText(response, site);
       if (isLoginPage(html)) throw authRejected("E-Hentai favorite credentials expired or were rejected", site, "favorites");
       return parseFavoriteCategories(html, site);
     });
@@ -395,13 +395,13 @@ export class EhClient {
     popupUrl.search = new URLSearchParams({ gid: String(ref.gid), t: ref.token, act: "addfav" }).toString();
     const popupHtml = await this.#pageLimiter.run(async () => {
       const response = await this.#request(popupUrl.toString(), site);
-      const html = await response.text();
+      const html = await readResponseText(response, site);
       if (isLoginPage(html)) throw authRejected("E-Hentai favorite credentials expired or were rejected", site, "favorites");
       return html;
     });
     const listHtml = await this.#searchLimiter.run(async () => {
       const response = await this.#request(buildFavoritesUrl({ site, category: "all", query: `gid:${ref.gid}` }), site);
-      const html = await response.text();
+      const html = await readResponseText(response, site);
       if (isLoginPage(html)) throw authRejected("E-Hentai favorite credentials expired or were rejected", site, "favorites");
       return html;
     });
@@ -411,14 +411,14 @@ export class EhClient {
   async popular(site: EhSite = "e-hentai"): Promise<GalleryListResult> {
     return this.#cached(popularCacheKey(site), this.#popularCacheTtlMs, () => this.#pageLimiter.run(async () => {
       const response = await this.#request(`https://${site === "exhentai" ? "exhentai.org" : "e-hentai.org"}/popular`, site);
-      return parseGalleryList(await response.text(), site);
+      return parseGalleryList(await readResponseText(response, site), site);
     }));
   }
 
   async getGalleryDetail(ref: GalleryRef, site: EhSite = "e-hentai"): Promise<GalleryDetailResult> {
     return this.#cached(galleryCacheKey("detail", site, ref), this.#longCacheTtlMs, () => this.#pageLimiter.run(async () => {
       const response = await this.#request(galleryUrl(ref, site), site);
-      return parseGalleryDetail(await response.text(), ref, site);
+      return parseGalleryDetail(await readResponseText(response, site), ref, site);
     }));
   }
 
@@ -427,14 +427,14 @@ export class EhClient {
       const url = new URL(galleryUrl(ref, site));
       if (includeHidden) url.searchParams.set("hc", "1");
       const response = await this.#request(url.toString(), site);
-      return { comments: parseGalleryComments(await response.text(), site), includeHidden };
+      return { comments: parseGalleryComments(await readResponseText(response, site), site), includeHidden };
     }));
   }
 
   async getTorrents(ref: GalleryRef, site: EhSite = "e-hentai"): Promise<GalleryTorrent[]> {
     return this.#cached(galleryCacheKey("torrents", site, ref), this.#longCacheTtlMs, () => this.#pageLimiter.run(async () => {
       const response = await this.#request(galleryTorrentsUrl(ref, site), site);
-      return parseTorrents(await response.text(), site);
+      return parseTorrents(await readResponseText(response, site), site);
     }));
   }
 
@@ -447,7 +447,7 @@ export class EhClient {
       const url = new URL(`https://${host}/archiver.php`);
       url.search = new URLSearchParams({ gid: String(ref.gid), token: ref.token }).toString();
       const response = await this.#request(url.toString(), site);
-      const html = await response.text();
+      const html = await readResponseText(response, site);
       if (isLoginPage(html)) throw authRejected("E-Hentai archive credentials expired or were rejected", site, "archive");
       return parseArchiveOptions(html, site);
     });
@@ -461,7 +461,7 @@ export class EhClient {
     const url = tagDefinitionUrl(normalized);
     return this.#cached(tagDefinitionCacheKey(normalized), this.#longCacheTtlMs, () => this.#pageLimiter.run(async () => {
       const response = await this.#request(url, "e-hentai");
-      return parseTagDefinition(await response.text(), url);
+      return parseTagDefinition(await readResponseText(response, "e-hentai"), url);
     }));
   }
 
@@ -477,6 +477,7 @@ export class EhClient {
           response,
           TAG_TRANSLATION_MAX_BYTES,
           "EhTagTranslation database response",
+          "e-hentai",
         );
         let value: unknown;
         try {
@@ -497,7 +498,7 @@ export class EhClient {
       : `https://${site === "exhentai" ? "exhentai.org" : "e-hentai.org"}/`;
     try {
       const response = await this.#pageLimiter.run(() => this.#request(probeUrl, site));
-      const html = await response.text();
+      const html = await readResponseText(response, site);
       assertNotChallengePage(html, site);
       const verified = credentialsProvided && isFavoritesPage(html);
       return {
@@ -576,7 +577,7 @@ export class EhClient {
       const url = new URL(galleryUrl(ref, site));
       if (previewPage > 0) url.searchParams.set("p", String(previewPage));
       const response = await this.#request(url.toString(), site);
-      return parseGalleryPages(await response.text(), site);
+      return parseGalleryPages(await readResponseText(response, site), site);
     }));
   }
 
@@ -584,18 +585,13 @@ export class EhClient {
     if (!Number.isInteger(maxImages) || maxImages < 1) throw new Error("maxImages must be a positive integer");
     const first = await this.getGalleryPages(ref, site, 0);
     if (first.totalPages > maxImages) throw new Error(`Gallery has ${first.totalPages} images, which exceeds maxImages ${maxImages}`);
-    const previewPageCount = Math.ceil(first.totalPages / 20);
-    const batches = [first];
-    for (let previewPage = 1; previewPage < previewPageCount; previewPage += 1) {
-      batches.push(await this.getGalleryPages(ref, site, previewPage));
-    }
-    return combineGalleryPages(batches, first.totalPages, previewPageCount);
+    return collectGalleryPages(first, site, index => this.getGalleryPages(ref, site, index));
   }
 
   async getImagePage(ref: PageRef, site: EhSite = "e-hentai"): Promise<ImagePageResult> {
     return this.#cached(imagePageCacheKey(site, ref.gid, ref.pageToken, ref.page), this.#shortCacheTtlMs, () => this.#pageLimiter.run(async () => {
       const response = await this.#request(pageUrl(ref, site), site);
-      return parseImagePage(await response.text(), site);
+      return parseImagePage(await readResponseText(response, site), site);
     }));
   }
 }

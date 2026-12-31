@@ -28,7 +28,15 @@ export function sleepWithSignal(milliseconds: number, signal: AbortSignal): Prom
   });
 }
 
-export async function readTextWithLimit(response: Response, maxBytes: number, label: string): Promise<string> {
+export async function readResponseText(response: Response, site: EhSite): Promise<string> {
+  try {
+    return await response.text();
+  } catch (error) {
+    throw networkErrorContext(error, { site, stage: "http-body" });
+  }
+}
+
+export async function readTextWithLimit(response: Response, maxBytes: number, label: string, site: EhSite): Promise<string> {
   const contentLengthHeader = response.headers.get("content-length");
   if (contentLengthHeader !== null && Number.isFinite(Number(contentLengthHeader)) && Number(contentLengthHeader) > maxBytes) throw new Error(`${label} exceeds 8 MiB`);
   if (!response.body) return "";
@@ -38,7 +46,9 @@ export async function readTextWithLimit(response: Response, maxBytes: number, la
   let text = "";
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await reader.read().catch(error => {
+        throw networkErrorContext(error, { site, stage: "http-body" });
+      });
       if (done) break;
       totalBytes += value.byteLength;
       if (totalBytes > maxBytes) { await reader.cancel(); throw new Error(`${label} exceeds 8 MiB`); }

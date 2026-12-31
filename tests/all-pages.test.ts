@@ -34,3 +34,23 @@ describe("complete gallery page enumeration", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+it.each([10, 40])("uses actual preview coverage with %i images per page", async (size) => {
+  const fetch = vi.fn(async (url: string | URL | Request) => {
+    const index = Number(new URL(String(url)).searchParams.get("p") ?? 0);
+    return new Response(pageHtml(40, index * size + 1, size));
+  });
+  const client = new EhClient({ fetch, pageLimiter: noWait() });
+  const result = await client.getAllGalleryPages({ gid: 123, token: "123456789a" });
+  expect(result.pages.map(({ page }) => page)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
+  expect(result.previewPagesFetched).toBe(40 / size);
+  expect(fetch).toHaveBeenCalledTimes(40 / size);
+});
+
+it("stops as soon as preview pagination makes no progress", async () => {
+  const fetch = vi.fn(async () => new Response(pageHtml(100, 1, 10)));
+  const client = new EhClient({ fetch, pageLimiter: noWait() });
+  await expect(client.getAllGalleryPages({ gid: 123, token: "123456789a" }))
+    .rejects.toMatchObject({ code: "PARSE_ERROR", stage: "gallery-pages" });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

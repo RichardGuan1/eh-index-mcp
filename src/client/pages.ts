@@ -1,3 +1,4 @@
+import { EhError } from "../errors.js";
 import type { EhSite, GalleryRef, GalleryPagesResult } from "../types.js";
 
 export function tagDefinitionCacheKey(tag: string): string {
@@ -24,12 +25,29 @@ export function imagePageCacheKey(site: string, gid: number, pageToken: string, 
   return `image:${site}:${gid}:${pageToken}:${page}`;
 }
 
-export function combineGalleryPages(batches: GalleryPagesResult[], totalPages: number, previewPagesFetched: number) {
-  const pages = [...new Map(batches.flatMap((batch) => batch.pages).map((page) => [page.page, page])).values()]
-    .sort((left, right) => left.page - right.page)
-    .filter((page) => page.page <= totalPages);
-  if (pages.length !== totalPages) {
-    throw new Error(`Gallery page enumeration incomplete: expected ${totalPages}, received ${pages.length}`);
+export async function collectGalleryPages(
+  first: GalleryPagesResult,
+  site: EhSite,
+  fetchPage: (index: number) => Promise<GalleryPagesResult>,
+) {
+  const { totalPages } = first;
+  const pages = new Map<number, GalleryPagesResult["pages"][number]>();
+  let previewPagesFetched = 0;
+  let batch = first;
+  for (;;) {
+    const previous = pages.size;
+    for (const page of batch.pages) {
+      if (page.page >= 1 && page.page <= totalPages) pages.set(page.page, page);
+    }
+    previewPagesFetched++;
+    // Each additional request must contribute a new image within the original budget.
+    if (batch.totalPages !== totalPages || pages.size === previous) {
+      throw new EhError("PARSE_ERROR", `Gallery page enumeration incomplete: expected ${totalPages}, received ${pages.size}`, {
+        retryable: false, site, stage: "gallery-pages",
+      });
+    }
+    if (pages.size === totalPages) break;
+    batch = await fetchPage(previewPagesFetched);
   }
-  return { totalPages, pages, previewPagesFetched };
+  return { totalPages, pages: [...pages.values()].sort((a, b) => a.page - b.page), previewPagesFetched };
 }
