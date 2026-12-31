@@ -1,11 +1,11 @@
 import * as z from "zod/v4";
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { ToolRegistry } from "../toolsets.js";
 import type { EhBackend } from "../backend.js";
 import { success, toolError } from "../helpers.js";
 import { accessOutputSchema, annotations, archiveOptionsOutputSchema, favoriteCategoriesOutputSchema, favoriteDetailOutputSchema, galleryListOutputSchema, gallerySchema, siteInput, tagDefinitionOutputSchema, translatedTagsOutputSchema } from "../schemas.js";
 import { parseGalleryUrl, siteFromUrl } from "../../urls.js";
 
-export function registerAccountTools(server: McpServer, backend: EhBackend): void {
+export function registerAccountTools(server: ToolRegistry, backend: EhBackend): void {
   server.registerTool("eh_check_access", {
     title: "Check E-Hentai access",
     description: "Diagnose reachability, authentication state, and Cloudflare challenge state for E-Hentai or ExHentai.",

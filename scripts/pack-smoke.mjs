@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,13 +54,23 @@ try {
     throw new Error("Installed gallery parser failed the offline search fixture");
   }
 
-  const transport = new StdioClientTransport({
+  const launch = {
     command: process.execPath,
     args: [join(work, "node_modules", "eh-index-mcp", packageJson.bin["eh-index-mcp"])],
     cwd: work,
     env: { ...inherited, EH_MEMBER_ID: "", EH_PASS_HASH: "", EH_IGNEOUS: "" },
     stderr: "pipe",
+  };
+  const invalid = spawnSync(launch.command, launch.args, {
+    cwd: launch.cwd,
+    env: { ...launch.env, EH_TOOLSETS: "tags,invalid_placeholder" },
+    encoding: "utf8",
+    timeout: 5000,
   });
+  if (!invalid.status || invalid.stdout || !invalid.stderr.includes("EH_TOOLSETS") || invalid.stderr.includes("invalid_placeholder")) {
+    throw new Error("Expected invalid toolsets to fail before stdio startup with a redacted diagnostic");
+  }
+  const transport = new StdioClientTransport(launch);
   client = new Client({ name: "eh-index-mcp-pack-smoke", version: "1.0.0" });
   await client.connect(transport);
   if (client.getServerVersion()?.version !== expectedVersion) throw new Error("Unexpected stdio server version");
@@ -119,7 +129,31 @@ try {
   ) {
     throw new Error("Packed server returned an invalid structured authentication error");
   }
-  console.log("pack smoke passed: stdio initialize/tools-list/tools-call, 30 read-only tools");
+  await client.close();
+  client = new Client({ name: "eh-index-mcp-filtered-smoke", version: "1.0.0" });
+  await client.connect(new StdioClientTransport({
+    ...launch,
+    env: {
+      ...launch.env,
+      EH_TOOLSETS: "tags,account",
+      EH_TOOLS: "eh_get_search_capabilities",
+      EH_EXCLUDE_TOOLS: "eh_lookup_tag_definition",
+      EH_HIDE_UNAUTHENTICATED_TOOLS: "1",
+    },
+  }));
+  const filtered = (await client.listTools()).tools.map(t => t.name).sort();
+  if (filtered.join(",") !== "eh_check_access,eh_get_search_capabilities,eh_search_translated_tags") {
+    throw new Error(`Unexpected filtered tools in installed package: ${filtered.join(",")}`);
+  }
+  const filteredPrompts = (await client.listPrompts()).prompts;
+  if (filteredPrompts.length !== 1 || filteredPrompts[0]?.name !== "eh_tag_research") {
+    throw new Error("Unexpected prompts in filtered package");
+  }
+  const capabilities = await client.callTool({ name: "eh_get_search_capabilities", arguments: {} });
+  if (capabilities.structuredContent?.result?.limits?.maxQueryLength !== 200) {
+    throw new Error("Enabled tool unavailable in filtered package");
+  }
+  console.log("pack smoke passed: 30 read-only tools, filtered stdio tools and prompts");
 } finally {
   try {
     await client?.close();

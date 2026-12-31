@@ -1,11 +1,11 @@
 import * as z from "zod/v4";
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { ToolRegistry } from "../toolsets.js";
 import type { EhBackend } from "../backend.js";
 import { success, successValue, toolError } from "../helpers.js";
 import { annotations, allPagesOutputSchema, galleryPagesOutputSchema, gallerySchema, imagePageOutputSchema, pageSchema, resolvedGalleryBatchOutputSchema, resolvedGalleryOutputSchema, siteInput } from "../schemas.js";
 import { parseGalleryPreviewUrl, parseGalleryUrl, parsePageUrl, siteFromUrl } from "../../urls.js";
 
-export function registerPageTools(server: McpServer, backend: EhBackend): void {
+export function registerPageTools(server: ToolRegistry, backend: EhBackend): void {
   server.registerTool("eh_get_all_gallery_pages", {
     title: "Get every gallery image page",
     description: "Serially enumerate every gallery preview page and return a complete, ordered image-page list without downloading images.",

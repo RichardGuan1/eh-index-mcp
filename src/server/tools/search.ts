@@ -1,5 +1,5 @@
 import * as z from "zod/v4";
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { ToolRegistry } from "../toolsets.js";
 import type { EhBackend } from "../backend.js";
 import { success, toolError } from "../helpers.js";
 import {
@@ -18,12 +18,13 @@ import {
 import { parseGalleryUrl, siteFromUrl } from "../../urls.js";
 import { buildStructuredSearchQuery, getSearchCapabilities } from "../../search-tools.js";
 
-export function registerSearchTools(server: McpServer, backend: EhBackend): void {
+export function registerSearchTools(server: ToolRegistry, backend: EhBackend): void {
   server.registerTool(
     "eh_search_galleries",
     {
       title: "Search E-Hentai galleries",
-      description: "Search E-Hentai or ExHentai with native title and tag syntax plus optional category, rating, page-count, torrent, expunged, and cursor filters. Use namespace-qualified tags such as artist:name or female:tag when needed. For translated Chinese or English tag names, resolve the native tag token with eh_search_translated_tags first; native tags can be passed directly.",
+      description: "Search galleries by native query, category, rating, page count, torrent status, visibility, or cursor. Use namespace-qualified tags such as artist:name."
+        + (server.has("eh_search_translated_tags") ? " Resolve translated tags with eh_search_translated_tags first." : ""),
       inputSchema: z.object({
         ...searchInputShape,
         prev: z.string().optional().describe("Previous-page cursor returned by this tool"),

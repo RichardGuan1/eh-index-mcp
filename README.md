@@ -44,6 +44,8 @@ If your client uses `mcpServers`, add the JSON below to its configuration. If ot
 }
 ```
 
+To reduce the number of tools in a source build, see [tool selection](#choose-which-tools-to-expose).
+
 **3. Verify the connection**
 
 Enable the server or restart the client. Ask your assistant to run the check below. The first launch may need network access to install the package. The check itself runs locally.
@@ -182,6 +184,32 @@ For bilingual titles such as `Star Map ~Chapter 2~ | Atlas`, the chapter number 
 `eh_search_translated_tags` maps Chinese translated names and English originals to formal E-Hentai tags. Results include a native query fragment ready for `eh_search_galleries`. Matching handles Unicode width, punctuation, symbols, and spacing while preserving the source text.
 
 ## Tool catalog
+
+### Choose which tools to expose
+
+**Source builds only.** The published 0.3.1 package ignores these settings. Use the local checkout instructions under [Clients](#clients) to try them before release.
+
+With no selection the server exposes all 30 tools. For a smaller catalog with search, grouping, metadata, version comparison and tag lookup, merge this fragment into your client's `eh-index` entry. Keep any existing environment settings. Restart the server and refresh the tool list. Expect **12 tools and all 4 prompts**.
+
+```json
+{
+  "env": {
+    "EH_TOOLSETS": "gallery,tags",
+    "EH_TOOLS": "eh_search_galleries,eh_search_gallery_works,eh_get_search_capabilities"
+  }
+}
+```
+
+| Setting | Behavior |
+| --- | --- |
+| `EH_TOOLSETS` | Combine `search` (9), `gallery` (7, including versions), `tags` (2), `pages` (5), `account` (6, including access diagnostics and watched searches) and `torrents` (1). Use `default` for `search,gallery,tags` (18) or `all` for all 30. |
+| `EH_TOOLS` | Add individual tool names to the chosen sets. Used alone, this selects only the named tools. |
+| `EH_EXCLUDE_TOOLS` | Remove tools even if explicitly selected. Used alone, this starts from all 30. For example, exclude `eh_search_by_file` to disable local file searches. |
+| `EH_HIDE_UNAUTHENTICATED_TOOLS` | Set to `1` to hide favorites, watched searches and archive options if either `EH_MEMBER_ID` or `EH_PASS_HASH` is missing. Defaults to `0`. This checks presence only. Access checks still apply. |
+
+Names are case-sensitive and comma-separated. Spaces around names and duplicates are fine. An empty variable is treated as unset. Unknown names, empty list items and a selection with no tools stop startup. The server omits prompts missing essential tools and only suggests enabled tools. If you select just `tags`, verify the connection by listing the two tag tools because the quick-start check belongs to `search`.
+
+### Tools by category
 
 <details>
 <summary><strong>Search and discovery (9 tools)</strong></summary>

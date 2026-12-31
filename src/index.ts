@@ -3,6 +3,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { EhClient } from "./client.js";
 import { clientOptionsFromEnvironment } from "./config.js";
 import { createServer } from "./server.js";
+import { selectTools } from "./server/toolsets.js";
 
 function environmentCookies() {
   return {
@@ -18,4 +19,6 @@ const backend = new EhClient({
   cookies: environmentCookies(),
 });
 
-await serveStdio(() => createServer(backend));
+// Validate before the SDK defers server creation to the first client request.
+const enabled = selectTools(process.env);
+await serveStdio(() => createServer(backend, enabled));

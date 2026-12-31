@@ -1,11 +1,11 @@
 import * as z from "zod/v4";
-import type { McpServer } from "@modelcontextprotocol/server";
+import type { ToolRegistry } from "../toolsets.js";
 import type { EhBackend } from "../backend.js";
 import { success, toolError } from "../helpers.js";
 import { annotations, chainOutputSchema, gallerySchema, latestOutputSchema, siteInput, versionComparisonOutputSchema } from "../schemas.js";
 import { parseGalleryUrl, siteFromUrl } from "../../urls.js";
 
-export function registerVersionTools(server: McpServer, backend: EhBackend): void {
+export function registerVersionTools(server: ToolRegistry, backend: EhBackend): void {
   server.registerTool("eh_get_gallery_chain", {
     title: "Get gallery version chain",
     description: "Combine official API version-chain metadata with detail-page newer-version links into an ordered, deduplicated gallery version list. Provide exactly one gallery reference or full gallery URL. Deleted galleries, malformed URLs, authentication failures, challenge pages, and upstream request errors are returned as tool errors rather than silently treated as an empty chain.",
@@ -17,7 +17,8 @@ export function registerVersionTools(server: McpServer, backend: EhBackend): voi
 
   server.registerTool("eh_find_latest_gallery_version", {
     title: "Find latest gallery version",
-    description: "Resolve one gallery's official and detail-page version chain, then return the latest semantic version. Use eh_get_gallery_chain when the complete ordered chain is needed. Invalid references, deleted galleries, authentication failures, challenge pages, and upstream errors are returned as tool errors.",
+    description: "Resolve a gallery's latest semantic version from official and detail-page links. Invalid, deleted or inaccessible references and upstream failures return tool errors."
+      + (server.has("eh_get_gallery_chain") ? " Use eh_get_gallery_chain for the ordered chain." : ""),
     inputSchema: z.object({ site: siteInput, gallery: gallerySchema.optional().describe("Gallery ID and token; provide this or galleryUrl, but not both"), galleryUrl: z.string().url().optional().describe("Full gallery URL; provide this or gallery, but not both") }).refine((value) => Boolean(value.gallery) !== Boolean(value.galleryUrl), "Provide exactly one of gallery or galleryUrl"),
     outputSchema: latestOutputSchema, annotations,
   }, async ({ gallery, galleryUrl, site }) => {
