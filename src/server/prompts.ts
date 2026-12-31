@@ -1,4 +1,5 @@
 import * as z from "zod/v4";
+import { translatedTagQuery } from "./schemas.js";
 import type { McpServer } from "@modelcontextprotocol/server";
 
 const siteSchema = z.enum(["e-hentai", "exhentai"]);
@@ -94,7 +95,7 @@ export function registerPrompts(server: McpServer, enabled: ReadonlySet<string>)
       description: "Guide a read-only translation and interpretation workflow for E-Hentai tags.",
       argsSchema: z.object({
         site: siteSchema.default("e-hentai").describe("Target site"),
-        term: z.string().max(200).describe("Tag or translated term to investigate"),
+        term: translatedTagQuery.describe("Tag or translated term to investigate"),
         goal: z.string().max(500).describe("What the tag research should establish"),
       }),
     },

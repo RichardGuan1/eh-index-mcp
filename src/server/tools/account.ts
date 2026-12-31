@@ -2,7 +2,7 @@ import * as z from "zod/v4";
 import type { ToolRegistry } from "../toolsets.js";
 import type { EhBackend } from "../backend.js";
 import { success, toolError } from "../helpers.js";
-import { accessOutputSchema, annotations, archiveOptionsOutputSchema, favoriteCategoriesOutputSchema, favoriteDetailOutputSchema, galleryListOutputSchema, gallerySchema, siteInput, tagDefinitionOutputSchema, translatedTagsOutputSchema } from "../schemas.js";
+import { accessOutputSchema, annotations, archiveOptionsOutputSchema, favoriteCategoriesOutputSchema, favoriteDetailOutputSchema, galleryListOutputSchema, gallerySchema, siteInput, tagDefinitionOutputSchema, translatedTagQuery, translatedTagsOutputSchema } from "../schemas.js";
 import { parseGalleryUrl, siteFromUrl } from "../../urls.js";
 
 export function registerAccountTools(server: ToolRegistry, backend: EhBackend): void {
@@ -61,7 +61,7 @@ export function registerAccountTools(server: ToolRegistry, backend: EhBackend): 
   server.registerTool("eh_search_translated_tags", {
     title: "Search translated E-Hentai tags",
     description: "Resolve a Chinese translated tag name or original English tag through the official EhTagTranslation database. Returns all matching candidates and native searchQuery fragments without choosing between ambiguous tags. Translation data remains subject to the source database license.",
-    inputSchema: z.object({ query: z.string().min(1).max(100).regex(/^[^\x00-\x1f\x7f]+$/, "Query must contain printable characters").describe("Chinese or original English tag text to resolve"), limit: z.number().int().min(1).max(50).default(20).describe("Maximum matching tag candidates to return, from 1 through 50") }),
+    inputSchema: z.object({ query: translatedTagQuery.describe("Chinese or original English tag text to resolve"), limit: z.number().int().min(1).max(50).default(20).describe("Maximum matching tag candidates to return, from 1 through 50") }),
     outputSchema: translatedTagsOutputSchema, annotations,
   }, async ({ query, limit }) => {
     try { return success("result", await backend.searchTranslatedTags(query, limit)); } catch (error) { return toolError(error); }

@@ -122,3 +122,12 @@ describe("MCP tool selection", () => {
     })).toThrow(/no tools/i);
   });
 });
+
+it("enforces the translation tool's input limits when rendering its prompt", async () => {
+  const client = await connect({ EH_TOOLSETS: "tags" });
+  const render = (term: string) => client.getPrompt({ name: "eh_tag_research", arguments: { term, goal: "translate" } });
+  expect((await render("a".repeat(100))).messages).toHaveLength(1);
+  for (const term of ["a".repeat(101), "", "a\nb"]) {
+    await expect(render(term)).rejects.toThrow(/invalid|argument|validation/i);
+  }
+});

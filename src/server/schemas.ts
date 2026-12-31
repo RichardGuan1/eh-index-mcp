@@ -1,5 +1,7 @@
 import * as z from "zod/v4";
 
+export const translatedTagQuery = z.string().min(1).max(100).regex(/^[^\x00-\x1f\x7f]+$/, "Query must contain printable characters");
+
 export const siteSchema = z.enum(["e-hentai", "exhentai"]);
 export const siteInput = siteSchema.default("e-hentai").describe("Target site; gallery URLs override this when a URL is provided");
 export const gallerySchema = z.object({
