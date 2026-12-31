@@ -59,6 +59,12 @@ const modes = [
 ] as const;
 
 describe("gallery list display modes", () => {
+  it.each(modes)("separates the minute from the page count in $name", ({ html }) => {
+    expect(parseGalleryList(html.replace("01:00", "01:37")).galleries[0]).toMatchObject({
+      posted: "2026-08-17 01:37", pages: 42,
+    });
+  });
+
   it.each(modes)("parses the $name layout", ({ html }) => {
     expect(parseGalleryList(html).galleries).toEqual([
       expect.objectContaining({

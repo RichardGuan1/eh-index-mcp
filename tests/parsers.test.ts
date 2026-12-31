@@ -123,3 +123,12 @@ describe("HTML parsers", () => {
     expect(result.previousPageUrl).toBe("https://exhentai.org/s/prevtoken00/123-1");
   });
 });
+
+it("distinguishes a gallery called Just a moment from a browser challenge", async () => {
+  const html = (await fixture("search.html")).replace("Sample &amp; Title", "Just a moment");
+  expect(parseGalleryList(html).galleries[0]?.title).toBe("Just a moment");
+});
+
+it("does not turn an unrelated document into an empty search", () => {
+  expect(() => parseGalleryList("<html>Maintenance</html>")).toThrowError(expect.objectContaining({ code: "PARSE_ERROR" }));
+});

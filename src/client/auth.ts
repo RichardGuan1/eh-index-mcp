@@ -1,8 +1,15 @@
+import { load } from "../html.js";
 import type { EhSite, IdentityCookies } from "../types.js";
 import { EhError } from "../errors.js";
 
 export function isLoginPage(html: string): boolean {
   return /<title>\s*E-Hentai\.org Login\s*<\/title>|name=["']ipb_login_form["']/i.test(html);
+}
+
+export function isFavoritesPage(html: string): boolean {
+  const $ = load(html);
+  return /^(?:My )?Favorites(?:\s*-\s*(?:E-Hentai|ExHentai)(?: Galleries)?)?$/i.test($("title").first().text().trim())
+    || $("div.fp[onclick*='favcat='], a[href*='favorites.php?favcat=']").length > 0;
 }
 
 export function authRejected(message: string, site: EhSite, stage: string): EhError {

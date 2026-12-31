@@ -44,7 +44,7 @@ import { organizeGalleryWorks } from "./gallery-works.js";
 import { extractSimilarGalleryTitle } from "./gallery-title.js";
 import { VERSION } from "./version.js";
 import { EhError } from "./errors.js";
-import { isLoginPage, authRejected, authRequired, validateCookies } from "./client/auth.js";
+import { isFavoritesPage, isLoginPage, authRejected, authRequired, validateCookies } from "./client/auth.js";
 import { matchMetadataEntries, summarizeMetadataBatch, pageRefKey, summarizeTokenBatch } from "./client/metadata.js";
 import { collectGallerySearchPages, toBatchSearchResult, addGalleryCandidate, compareGalleryMetadata } from "./client/search.js";
 import { tagDefinitionCacheKey, tagDefinitionUrl, galleryCacheKey, popularCacheKey, galleryPagesCacheKey, imagePageCacheKey, combineGalleryPages } from "./client/pages.js";
@@ -499,19 +499,19 @@ export class EhClient {
       const response = await this.#pageLimiter.run(() => this.#request(probeUrl, site));
       const html = await response.text();
       assertNotChallengePage(html, site);
-      const rejected = credentialsProvided && isLoginPage(html);
+      const verified = credentialsProvided && isFavoritesPage(html);
       return {
         site,
         reachable: true,
         credentialsProvided,
-        authenticated: credentialsProvided ? !rejected : false,
+        authenticated: credentialsProvided ? (verified ? true : null) : false,
         cloudflareChallenge: false,
         status: response.status,
-        message: rejected
-          ? "Credentials were rejected or expired"
-          : credentialsProvided
+        message: !credentialsProvided
+          ? "Public access available; no credentials provided"
+          : verified
             ? "Authenticated access verified through favorites"
-            : "Public access available; no credentials provided",
+            : "Could not verify authentication: unrecognized favorites page",
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

@@ -1,7 +1,8 @@
 import { load, type CheerioAPI } from "../html.js";
 import type { EhSite, GalleryListResult, GallerySummary } from "../types.js";
 import { parseGalleryUrl } from "../urls.js";
-import { assertNotChallengePage, numberFromText } from "./shared.js";
+import { EhError } from "../errors.js";
+import { assertNotChallengePage } from "./shared.js";
 
 function cursorFromHref(href: string | undefined, key: "prev" | "next"): string | null {
   if (!href) return null;
@@ -25,7 +26,11 @@ function parseGalleryRow($: CheerioAPI, element: unknown, site: EhSite): Gallery
   const baseUrl = site === "exhentai" ? "https://exhentai.org" : "https://e-hentai.org";
   let ref;
   try { ref = parseGalleryUrl(new URL(href, baseUrl).toString()); } catch { return null; }
-  const pagesMatch = row.find(".glhide, .gl2m, .gl2c, .gl4c, .gl3e, .gl5t").text().match(/(\d+)\s+pages?/i);
+  // Keep adjacent text nodes separate so a timestamp cannot prefix the page count.
+  const cells = row.find(".glhide, .gl2m, .gl2c, .gl4c, .gl3e, .gl5t");
+  const pageText = cells.find("*").addBack().contents().filter((_, node) => node.type === "text")
+    .map((_, node) => $(node).text()).get().join(" ");
+  const pagesMatch = pageText.match(/(\d+)\s+pages?\b/i);
   const thumbnail = row.find(".glthumb [data-src], .glthumb img[src], .gl1e img[data-src], .gl1e img[src], .gl3t img[data-src], .gl3t img[src]").first();
   const title = row.find(".glink").first().text().trim();
   if (!title) return null;
@@ -38,5 +43,8 @@ export function parseGalleryList(html: string, site: EhSite = "e-hentai"): Galle
   const warning = $(".searchwarn").first().text().trim();
   if (warning) throw new Error(`E-Hentai search error: ${warning}`);
   const galleries = $(".itg > tbody > tr, .itg > tr, .itg .gl1t").map((_, row) => parseGalleryRow($, row, site)).get().filter((gallery): gallery is GallerySummary => gallery !== null);
+  if (!galleries.length && !$(".itg").length && !/\bNo (?:hits|results|galleries) found\b/i.test($("body").text())) {
+    throw new EhError("PARSE_ERROR", "Unrecognized gallery list page", { retryable: false, site, stage: "gallery-list" });
+  }
   return { galleries, prev: cursorFromHref($("#uprev").attr("href"), "prev"), next: cursorFromHref($("#unext").attr("href"), "next") };
 }

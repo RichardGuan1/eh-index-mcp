@@ -253,3 +253,21 @@ describe("extended EhClient workflows", () => {
     await expect(client.search({ query: "missing" })).rejects.toThrow("resource not found");
   });
 });
+
+it("does not certify a session from an unrelated HTTP 200 document", async () => {
+  const client = new EhClient({
+    cookies: { memberId: "42", passHash: "example" },
+    fetch: async () => new Response("<html>Maintenance</html>"),
+  });
+  await expect(client.checkAccess()).resolves.toMatchObject({
+    reachable: true, credentialsProvided: true, authenticated: null, status: 200,
+  });
+});
+
+it("recognizes a favorites category panel even when the list is empty", async () => {
+  const client = new EhClient({
+    cookies: { memberId: "42", passHash: "example" },
+    fetch: async () => new Response('<div class="fp" onclick="openCategory(&quot;favorites.php?favcat=0&quot;)"></div>'),
+  });
+  await expect(client.checkAccess()).resolves.toMatchObject({ authenticated: true, status: 200 });
+});

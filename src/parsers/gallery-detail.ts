@@ -1,3 +1,4 @@
+import { EhError } from "../errors.js";
 import { load } from "../html.js";
 import type { EhSite, GalleryDetailResult, GalleryNewerVersion, GalleryRef, GalleryTagGroup } from "../types.js";
 import { parseGalleryUrl } from "../urls.js";
@@ -6,9 +7,20 @@ import { assertNotChallengePage, detailRows, galleryDescription, numberFromText,
 export function parseGalleryDetail(html: string, expectedRef?: GalleryRef, site: EhSite = "e-hentai"): GalleryDetailResult {
   assertNotChallengePage(html, site);
   const $ = load(html);
-  const gidMatch = /(?:var|let|const)\s+gid\s*=\s*(\d+)/i.exec(html);
-  const tokenMatch = /(?:var|let|const)\s+token\s*=\s*["']([0-9a-f]{10})["']/i.exec(html);
-  if (!expectedRef && (!gidMatch || !tokenMatch)) throw new Error("Could not find gallery identity on the detail page");
+  const scripts = $("script").map((_, node) => $(node).text()).get().join("\n");
+  const gidMatch = /(?:var|let|const)\s+gid\s*=\s*(\d+)/i.exec(scripts);
+  const tokenMatch = /(?:var|let|const)\s+token\s*=\s*["']([0-9a-f]{10})["']/i.exec(scripts);
+  if ((!expectedRef && (!gidMatch || !tokenMatch)) || !$("#gn, #gj, #gdd").length) {
+    throw new EhError("PARSE_ERROR", "Could not find gallery identity on the detail page", {
+      retryable: false, site, stage: "gallery-detail",
+    });
+  }
+  if (expectedRef && ((gidMatch && Number(gidMatch[1]) !== expectedRef.gid)
+    || (tokenMatch && tokenMatch[1]!.toLowerCase() !== expectedRef.token.toLowerCase()))) {
+    throw new EhError("PARSE_ERROR", "Gallery detail page does not match the requested gallery", {
+      retryable: false, site, stage: "gallery-detail",
+    });
+  }
   const gid = expectedRef?.gid ?? Number(gidMatch![1]);
   const token = expectedRef?.token.toLowerCase() ?? tokenMatch![1]!.toLowerCase();
   const rows = detailRows($);

@@ -36,7 +36,9 @@ export function galleryDescription($: CheerioAPI): GalleryDetailResult["descript
 }
 
 export function assertNotChallengePage(html: string, site: EhSite = "e-hentai"): void {
-  if (/Just a moment|challenge-platform|cf-chl-|cf_chl_/i.test(html)) {
+  if (/<title[^>]*>\s*Just a moment(?:\.{3}|…)?\s*<\/title>/i.test(html)
+    || /<[^>]+\b(?:id|class|name)=["'](?:challenge-platform|cf-chl-|cf_chl_)/i.test(html)
+    || /\/cdn-cgi\/challenge-platform\//i.test(html)) {
     throw new EhError("CLOUDFLARE_CHALLENGE", "E-Hentai returned a Cloudflare challenge page; refresh the browser session or EH_CF_CLEARANCE cookie", { retryable: false, site, stage: "html-parser" });
   }
   if (/<title>\s*E-Hentai\.org Login\s*<\/title>|name=["']ipb_login_form["']/i.test(html)) {

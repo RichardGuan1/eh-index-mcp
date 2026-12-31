@@ -58,3 +58,18 @@ describe("extended HTML parsers", () => {
     ]);
   });
 });
+
+it.each([
+  '<div id="gn">Other</div><script>var gid=2;</script>',
+  '<div id="gn">Other</div><script>var token="2222222222";</script>',
+  "<html>Maintenance</html>",
+])("rejects a mismatched or unrecognized detail document: %s", (html) => {
+  expect(() => parseGalleryDetail(html, { gid: 1, token: "1111111111" }, "exhentai"))
+    .toThrowError(expect.objectContaining({ code: "PARSE_ERROR", site: "exhentai" }));
+});
+
+it("does not take identity declarations from uploader text", () => {
+  const ref = { gid: 1, token: "aaaaaaaaaa" };
+  const html = '<div id="gn">Atlas</div><div id="gld">var gid=2;</div><script>var gid=1;var token="AAAAAAAAAA";</script>';
+  expect(parseGalleryDetail(html, ref).gallery).toMatchObject(ref);
+});
